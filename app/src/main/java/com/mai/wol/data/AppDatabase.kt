@@ -6,11 +6,29 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Database(entities = [DeviceEntity::class, ScheduleEntity::class], version = 9, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun deviceDao(): DeviceDao
+    abstract fun roomDeviceDao(): RoomDeviceDao
     abstract fun scheduleDao(): ScheduleDao
+
+    private val encryptedDeviceDao by lazy { EncryptedDeviceDao(roomDeviceDao(), SecretCipher.keystore) }
+
+    fun deviceDao(): DeviceDao = encryptedDeviceDao
+
+    suspend fun encryptExistingSecrets() {
+        if (encryptedDeviceDao.encryptExistingSecrets() == 0) return
+        // Düz metin, silinmiş sayfalarda ve WAL dosyasında kalmasın
+        withContext(Dispatchers.IO) {
+            val db = openHelper.writableDatabase
+            db.execSQL("VACUUM")
+            db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+        }
+    }
 
     companion object {
         @Volatile
@@ -47,6 +65,9 @@ abstract class AppDatabase : RoomDatabase() {
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
+                CoroutineScope(Dispatchers.IO).launch {
+                    runCatching { instance.encryptExistingSecrets() }.onFailure { it.printStackTrace() }
+                }
                 instance
             }
         }

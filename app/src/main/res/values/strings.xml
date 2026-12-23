@@ -267,4 +267,5 @@
     <string name="ssh_host_key_saved">Saved computer identity: %1$s</string>
     <string name="ssh_host_key_forget">Forget Saved Identity</string>
     <string name="ssh_host_key_changed">%1$s is not the computer you saved, so no password was sent. If you reinstalled the computer, edit the device and forget the saved identity.</string>
+    <string name="secret_unreadable">This phone can no longer read the saved password or key. Edit the device and enter it again.</string>
 </resources>

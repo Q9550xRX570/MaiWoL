@@ -27,9 +27,9 @@ import com.mai.wol.network.DeviceStatusChecker
 import com.mai.wol.network.NetworkScanner
 import com.mai.wol.network.ScannedDevice
 import com.mai.wol.network.ShutdownManager
-import com.mai.wol.network.SshHostKeyChangedException
 import com.mai.wol.network.SshKeyInfo
 import com.mai.wol.network.StatusResult
+import com.mai.wol.network.shutdownErrorText
 import com.mai.wol.ui.home.DeviceStatusBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -473,14 +473,7 @@ fun AddOrEditDeviceDialog(
                                 sshTestOk = result.isSuccess
                                 sshTestMessage = result.fold(
                                     onSuccess = { host -> context.getString(R.string.ssh_test_ok, host) },
-                                    onFailure = { err ->
-                                        val reason = if (err is SshHostKeyChangedException) {
-                                            context.getString(R.string.ssh_host_key_changed, err.host)
-                                        } else {
-                                            err.localizedMessage ?: err.message ?: ""
-                                        }
-                                        context.getString(R.string.ssh_test_fail, reason)
-                                    }
+                                    onFailure = { err -> context.getString(R.string.ssh_test_fail, shutdownErrorText(context, err)) }
                                 )
                                 isTestingSsh = false
                             }

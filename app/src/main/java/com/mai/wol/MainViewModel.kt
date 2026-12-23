@@ -20,8 +20,8 @@ import com.mai.wol.network.DeviceStatusChecker
 import com.mai.wol.network.SettledStatus
 import com.mai.wol.network.StatusResult
 import com.mai.wol.network.ShutdownManager
-import com.mai.wol.network.SshHostKeyChangedException
 import com.mai.wol.network.WolManager
+import com.mai.wol.network.shutdownErrorText
 import com.mai.wol.widget.DeviceIconWidgetProvider
 import com.mai.wol.widget.DeviceWidgetProvider
 import kotlinx.coroutines.Job
@@ -407,14 +407,7 @@ class MainViewModel(
             learnedHostKey?.let { deviceDao.saveFirstSshHostKey(device.id, it) }
             result.fold(
                 onSuccess = { msg -> onResult(true, msg) },
-                onFailure = { err ->
-                    val message = if (err is SshHostKeyChangedException) {
-                        context.getString(R.string.ssh_host_key_changed, err.host)
-                    } else {
-                        err.localizedMessage ?: err.message
-                    }
-                    onResult(false, message)
-                }
+                onFailure = { err -> onResult(false, shutdownErrorText(context, err)) }
             )
         }
     }

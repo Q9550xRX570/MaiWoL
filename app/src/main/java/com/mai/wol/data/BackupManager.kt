@@ -40,7 +40,9 @@ object BackupManager {
         plainRoot.put("timestamp", System.currentTimeMillis())
 
         val devArray = JSONArray()
-        for (dev in devices) {
+        for (saved in devices) {
+            // Bu telefonda çözülemeyen değer başka telefonda da işe yaramaz
+            val dev = saved.mapSecrets { if (SecretCipher.isEncrypted(it)) "" else it }
             val dObj = JSONObject()
             dObj.put("id", dev.id)
             dObj.put("name", dev.name)

@@ -8,8 +8,18 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
-@Dao
 interface DeviceDao {
+    fun getAllDevices(): Flow<List<DeviceEntity>>
+    suspend fun getDeviceById(id: Long): DeviceEntity?
+    suspend fun insertDevice(device: DeviceEntity): Long
+    suspend fun updateDevice(device: DeviceEntity)
+    suspend fun deleteDevice(device: DeviceEntity)
+    suspend fun saveFirstSshHostKey(id: Long, hostKey: String)
+}
+
+/** Gizli alanları şifreli haliyle görür; doğrudan değil [EncryptedDeviceDao] üzerinden kullanılır. */
+@Dao
+interface RoomDeviceDao {
     @Query("SELECT * FROM devices ORDER BY name ASC")
     fun getAllDevices(): Flow<List<DeviceEntity>>
 
@@ -27,6 +37,20 @@ interface DeviceDao {
 
     @Query("UPDATE devices SET sshHostKey = :hostKey WHERE id = :id AND sshHostKey = ''")
     suspend fun saveFirstSshHostKey(id: Long, hostKey: String)
+
+    @Query(
+        "UPDATE devices SET shutdownPassword = :password, sshPrivateKey = :privateKey, sshKeyPassphrase = :passphrase " +
+            "WHERE id = :id AND shutdownPassword = :oldPassword AND sshPrivateKey = :oldPrivateKey AND sshKeyPassphrase = :oldPassphrase"
+    )
+    suspend fun replaceSecrets(
+        id: Long,
+        oldPassword: String,
+        oldPrivateKey: String,
+        oldPassphrase: String,
+        password: String,
+        privateKey: String,
+        passphrase: String
+    ): Int
 
     @Delete
     suspend fun deleteDevice(device: DeviceEntity)

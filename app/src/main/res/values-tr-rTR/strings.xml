@@ -267,4 +267,5 @@
     <string name="ssh_host_key_saved">Kayıtlı bilgisayar kimliği: %1$s</string>
     <string name="ssh_host_key_forget">Kayıtlı Kimliği Unut</string>
     <string name="ssh_host_key_changed">%1$s kayıtlı bilgisayar değil, bu yüzden parola gönderilmedi. Bilgisayarı yeniden kurduysanız cihazı düzenleyip kayıtlı kimliği unutun.</string>
+    <string name="secret_unreadable">Bu telefon kayıtlı parolayı veya anahtarı artık okuyamıyor. Cihazı düzenleyip yeniden girin.</string>
 </resources>

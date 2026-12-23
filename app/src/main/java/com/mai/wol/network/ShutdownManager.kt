@@ -6,6 +6,8 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.Session
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.data.Hex
+import com.mai.wol.data.SecretCipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -22,6 +24,8 @@ data class SshKeyInfo(
 
 class SshHostKeyChangedException(val host: String) :
     Exception("SSH sunucu anahtarı değişmiş: $host")
+
+class SecretUnreadableException : Exception("Kayıtlı parola veya anahtar çözülemedi.")
 
 object ShutdownManager {
 
@@ -47,7 +51,7 @@ object ShutdownManager {
     }
 
     fun hostKeyFingerprint(hostKey: String): String {
-        val bytes = SshHostKeyVerifier.decode(hostKey) ?: return ""
+        val bytes = Hex.decode(hostKey) ?: return ""
         return runCatching { HostKey("host", bytes).getFingerPrint(JSch()) }.getOrDefault("")
     }
 
@@ -88,6 +92,8 @@ object ShutdownManager {
         if (username.isBlank()) {
             return Result.failure(Exception("SSH Kullanıcı adı boş bırakılamaz."))
         }
+        val usedSecrets = if (useKey) listOf(device.sshPrivateKey, device.sshKeyPassphrase) else listOf(device.shutdownPassword)
+        if (usedSecrets.any(SecretCipher::isEncrypted)) return Result.failure(SecretUnreadableException())
         if (useKey) {
             if (device.sshPrivateKey.isBlank()) {
                 return Result.failure(Exception("SSH anahtar dosyası yüklenmedi."))
@@ -213,6 +219,10 @@ object ShutdownManager {
         val urlStr = device.shutdownHttpUrl.trim()
         if (urlStr.isBlank()) {
             return Result.failure(Exception("HTTP Webhook URL adresi belirtilmedi."))
+        }
+
+        if (device.shutdownUsername.isNotBlank() && SecretCipher.isEncrypted(device.shutdownPassword)) {
+            return Result.failure(SecretUnreadableException())
         }
 
         var connection: HttpURLConnection? = null
