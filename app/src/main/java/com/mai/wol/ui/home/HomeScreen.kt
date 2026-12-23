@@ -857,13 +857,13 @@ fun HomeScreen(
                                     onClick = {
                                         val target = dev
                                         deviceToShutdown = null
-                                        viewModel.sendShutdown(target) { success, msg ->
+                                        viewModel.sendShutdown(context, target) { success, msg ->
                                             val text = if (success) {
                                                 context.getString(R.string.shutdown_success, target.name)
                                             } else {
                                                 context.getString(R.string.shutdown_error, msg ?: "")
                                             }
-                                            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, text, if (success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
                                             viewModel.refreshDeviceStatus(context, target)
                                         }
                                     }

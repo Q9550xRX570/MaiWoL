@@ -26,5 +26,7 @@ data class DeviceEntity(
     // SSH kimlik doğrulama: "PASSWORD" veya "KEY"
     val sshAuthType: String = "PASSWORD",
     val sshPrivateKey: String = "",
-    val sshKeyPassphrase: String = ""
+    val sshKeyPassphrase: String = "",
+    // İlk başarılı girişte kaydedilen SSH sunucu anahtarı (hex); boşsa henüz tanınmıyor
+    val sshHostKey: String = ""
 )

@@ -14,6 +14,7 @@ import org.apache.sshd.server.command.Command
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
@@ -23,6 +24,7 @@ import java.io.OutputStream
 import java.nio.file.Files
 import java.security.PublicKey
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class SshLoginIntegrationTest {
@@ -32,6 +34,7 @@ class SshLoginIntegrationTest {
         private const val PASSWORD = "doğru-şifre"
         private const val HANGING_COMMAND = "shutdown /s /f /t 0"
         private val executedCommands = CopyOnWriteArrayList<String>()
+        private val passwordAttempts = AtomicInteger()
         private lateinit var server: SshServer
         private val hostKeyFile = Files.createTempFile("maiwol-host", ".ser").also { Files.delete(it) }
         private val savedJschConfig = mutableMapOf<String, String>()
@@ -62,7 +65,7 @@ class SshLoginIntegrationTest {
                 host = "127.0.0.1"
                 port = 0
                 keyPairProvider = SimpleGeneratorHostKeyProvider(hostKeyFile)
-                setPasswordAuthenticator { user, password, _ -> user == USER && password == PASSWORD }
+                setPasswordAuthenticator { user, password, _ -> passwordAttempts.incrementAndGet(); user == USER && password == PASSWORD }
                 setPublickeyAuthenticator { user, key, _ -> user == USER && allowedKeys.any { KeyUtils.compareKeys(it, key) } }
                 setCommandFactory { _, command -> RecordingCommand(command) }
                 start()
@@ -99,7 +102,10 @@ class SshLoginIntegrationTest {
     }
 
     @Before
-    fun clearCommands() = executedCommands.clear()
+    fun clearCommands() {
+        executedCommands.clear()
+        passwordAttempts.set(0)
+    }
 
     private fun device(
         authType: String = "PASSWORD",
@@ -177,6 +183,46 @@ class SshLoginIntegrationTest {
 
         assertTrue(result.isSuccess)
         assertEquals(listOf(HANGING_COMMAND), executedCommands.toList())
+    }
+
+    private suspend fun learnHostKey(): String {
+        var learned: String? = null
+        ShutdownManager.testSshConnection(device()) { learned = it }.getOrThrow()
+        return requireNotNull(learned)
+    }
+
+    @Test
+    fun savedHostKeyIsAcceptedAndNotLearnedAgain() = runBlocking {
+        val hostKey = learnHostKey()
+        var learnedAgain: String? = null
+
+        val result = ShutdownManager.testSshConnection(device().copy(sshHostKey = hostKey)) { learnedAgain = it }
+
+        assertEquals("127.0.0.1", result.getOrThrow())
+        assertNull(learnedAgain)
+        assertTrue(ShutdownManager.hostKeyFingerprint(hostKey).startsWith("SHA256:"))
+    }
+
+    @Test
+    fun differentHostKeyIsRefusedBeforeThePasswordIsSent() = runBlocking {
+        val hostKey = learnHostKey()
+        val otherKey = hostKey.dropLast(2) + if (hostKey.endsWith("00")) "01" else "00"
+        passwordAttempts.set(0)
+
+        val result = ShutdownManager.executeShutdown(device().copy(sshHostKey = otherKey))
+
+        assertTrue(result.exceptionOrNull() is SshHostKeyChangedException)
+        assertEquals(0, passwordAttempts.get())
+        assertTrue(executedCommands.isEmpty())
+    }
+
+    @Test
+    fun hostKeyIsNotLearnedWhenSignInFails() = runBlocking {
+        var learned: String? = null
+
+        ShutdownManager.testSshConnection(device(password = "yanlış")) { learned = it }
+
+        assertNull(learned)
     }
 
     @Test

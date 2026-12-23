@@ -25,6 +25,9 @@ interface DeviceDao {
     @Update
     suspend fun updateDevice(device: DeviceEntity)
 
+    @Query("UPDATE devices SET sshHostKey = :hostKey WHERE id = :id AND sshHostKey = ''")
+    suspend fun saveFirstSshHostKey(id: Long, hostKey: String)
+
     @Delete
     suspend fun deleteDevice(device: DeviceEntity)
 }

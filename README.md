@@ -6,7 +6,7 @@ Wake a computer from your phone. The magic packet goes from your phone to your n
   <a href="https://maiwol.com"><img src="https://img.shields.io/badge/Website-maiwol.com-0284C7?style=for-the-badge" alt="Website"></a>
   <a href="https://github.com/Q9550xRX570/MaiWoL/releases/tag/v2.2.5"><img src="https://img.shields.io/badge/Release-v2.2.5-38BDF8?style=for-the-badge" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=for-the-badge" alt="GPL-3.0"></a>
-  <a href="https://www.virustotal.com/gui/file/5ef02a77970fe321e3d614996e22ddbe1ad916ac93b732d96637490cffef6303"><img src="https://img.shields.io/badge/VirusTotal-0%2F68_Clean-10B981?style=for-the-badge" alt="VirusTotal"></a>
+  <a href="https://www.virustotal.com/gui/file/897adb1985be9683f3ef6708ac615540545bdd2df8cacaede3177c92f8a18d8c"><img src="https://img.shields.io/badge/VirusTotal-0%2F68_Clean-10B981?style=for-the-badge" alt="VirusTotal"></a>
 </p>
 
 ## What you can do
@@ -37,7 +37,7 @@ Remote shutdown is off until you turn it on.
 - SSH runs the command you write. The default is `shutdown /s /f /t 0`. Password or a key file both work. OpenSSH, PEM, and PuTTY `.ppk` are recognized by their contents, whatever the file extension is. You can test the sign-in without powering the machine off.
 - HTTP GET and HTTP POST call a URL you provide, for a script or a smart plug.
 
-On Wi-Fi at home the app uses the local address. On mobile data it uses the WAN or DDNS address.
+SSH tries the local address first, then the WAN or DDNS address. The computer's SSH host key is remembered at the first successful sign-in. After that, a machine with a different key is refused before any password is sent. If you reinstalled the computer, forget the saved key in the device's settings.
 
 ## Close to hand
 
@@ -59,7 +59,7 @@ A PIN or fingerprint can lock the app and the widgets. The PIN is stored as a SH
 | Phone | File | SHA-256 | VirusTotal |
 | :--- | :--- | :--- | :--- |
 | Most phones (arm64) | [MaiWoL-v2.2.5-arm64-v8a.apk](https://github.com/Q9550xRX570/MaiWoL/releases/download/v2.2.5/MaiWoL-v2.2.5-arm64-v8a.apk) | `a29ea5ac892879cf38003e2f7ea13fcfde4fa3661117246fe82fe330927cd7bb` | [0/68](https://www.virustotal.com/gui/file/a29ea5ac892879cf38003e2f7ea13fcfde4fa3661117246fe82fe330927cd7bb) |
-| Any phone (universal) | [MaiWoL-v2.2.5-universal.apk](https://github.com/Q9550xRX570/MaiWoL/releases/download/v2.2.5/MaiWoL-v2.2.5-universal.apk) | `5ef02a77970fe321e3d614996e22ddbe1ad916ac93b732d96637490cffef6303` | [0/68](https://www.virustotal.com/gui/file/897adb1985be9683f3ef6708ac615540545bdd2df8cacaede3177c92f8a18d8c) |
+| Any phone (universal) | [MaiWoL-v2.2.5-universal.apk](https://github.com/Q9550xRX570/MaiWoL/releases/download/v2.2.5/MaiWoL-v2.2.5-universal.apk) | `897adb1985be9683f3ef6708ac615540545bdd2df8cacaede3177c92f8a18d8c` | [0/68](https://www.virustotal.com/gui/file/897adb1985be9683f3ef6708ac615540545bdd2df8cacaede3177c92f8a18d8c) |
 | Older 32-bit phones | [MaiWoL-v2.2.5-armeabi-v7a.apk](https://github.com/Q9550xRX570/MaiWoL/releases/download/v2.2.5/MaiWoL-v2.2.5-armeabi-v7a.apk) | `686865983c473f427b2cfe6e05b4d52860e0622c8685ba57ef00f15604ead76c` | [0/68](https://www.virustotal.com/gui/file/686865983c473f427b2cfe6e05b4d52860e0622c8685ba57ef00f15604ead76c) |
 | Emulator and Android PC | [MaiWoL-v2.2.5-x86_64.apk](https://github.com/Q9550xRX570/MaiWoL/releases/download/v2.2.5/MaiWoL-v2.2.5-x86_64.apk) | `ed593c97b2e204cf3b2476228ab48e4adbbc5058abc2b6db5cf36166261a66c9` | [0/67](https://www.virustotal.com/gui/file/ed593c97b2e204cf3b2476228ab48e4adbbc5058abc2b6db5cf36166261a66c9) |
 
