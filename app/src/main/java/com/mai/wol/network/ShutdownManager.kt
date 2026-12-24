@@ -1,13 +1,18 @@
 package com.mai.wol.network
 
 import com.jcraft.jsch.ChannelExec
+import com.jcraft.jsch.HostKey
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.Session
 import com.mai.wol.data.DeviceEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
@@ -22,18 +27,36 @@ data class SshKeyInfo(
 object ShutdownManager {
 
     private const val COMMAND_WAIT_MS = 5000L
+    private const val MAX_ERROR_TEXT = 200
 
-    suspend fun executeShutdown(device: DeviceEntity): Result<String> = withContext(Dispatchers.IO) {
+    /**
+     * [onHostKeyLearned] is called once, on a background thread, when a device without a saved
+     * server key signs in for the first time. The caller stores the key in [DeviceEntity.sshHostKey].
+     */
+    suspend fun executeShutdown(
+        device: DeviceEntity,
+        onHostKeyLearned: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
         when (device.shutdownType.uppercase()) {
-            "SSH" -> executeSshShutdown(device)
+            "SSH" -> executeSshShutdown(device, onHostKeyLearned)
             "HTTP_GET" -> executeHttpShutdown(device, "GET")
             "HTTP_POST" -> executeHttpShutdown(device, "POST")
             else -> Result.failure(Exception("Kapatma yöntemi yapılandırılmamış."))
         }
     }
 
-    suspend fun testSshConnection(device: DeviceEntity): Result<String> = withContext(Dispatchers.IO) {
-        runSsh(device, command = null)
+    suspend fun testSshConnection(
+        device: DeviceEntity,
+        onHostKeyLearned: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runSsh(device, command = null, onHostKeyLearned)
+    }
+
+    /** OpenSSH style fingerprint (SHA256:...) of a saved server key, or blank if it is unreadable. */
+    fun hostKeyFingerprint(savedKey: String): String = try {
+        HostKey("maiwol", hexToBytes(savedKey)).getFingerPrint(JSch()).orEmpty()
+    } catch (_: Exception) {
+        ""
     }
 
     fun inspectPrivateKey(keyText: String): SshKeyInfo {
@@ -56,12 +79,16 @@ object ShutdownManager {
         }
     }
 
-    private fun executeSshShutdown(device: DeviceEntity): Result<String> {
+    private fun executeSshShutdown(device: DeviceEntity, onHostKeyLearned: (String) -> Unit): Result<String> {
         val command = device.shutdownCommand.takeIf { it.isNotBlank() } ?: "shutdown /s /f /t 0"
-        return runSsh(device, command)
+        return runSsh(device, command, onHostKeyLearned)
     }
 
-    private fun runSsh(device: DeviceEntity, command: String?): Result<String> {
+    private fun runSsh(
+        device: DeviceEntity,
+        command: String?,
+        onHostKeyLearned: (String) -> Unit
+    ): Result<String> {
         val username = device.shutdownUsername.trim()
         val port = if (device.shutdownPort > 0) device.shutdownPort else 22
         val useKey = device.sshAuthType.equals("KEY", ignoreCase = true)
@@ -95,17 +122,22 @@ object ShutdownManager {
         }
 
         var lastErrorMsg = "Cihaza ulaşılamadı."
+        var hostKeyErrorMsg: String? = null
 
         for (host in candidateHosts) {
             var session: Session? = null
+            val hostKeys = PinnedHostKeyRepository(device.sshHostKey)
             try {
                 if (!isTcpPortOpen(host, port, 3000)) {
                     lastErrorMsg = "$host:$port portu kapalı veya SSH servisi çalışmıyor."
                     continue
                 }
 
-                session = openSession(device, username, host, port, useKey)
+                session = openSession(device, username, host, port, useKey, hostKeys)
                 session.connect(6000)
+
+                // Only a server that accepted the sign-in is remembered.
+                hostKeys.learnedKey?.let(onHostKeyLearned)
 
                 if (command == null) {
                     session.disconnect()
@@ -113,7 +145,9 @@ object ShutdownManager {
                 }
 
                 val channel = session.openChannel("exec") as ChannelExec
+                val errorOutput = BoundedOutputStream(MAX_ERROR_TEXT)
                 channel.setCommand(command)
+                channel.setErrStream(errorOutput)
                 channel.connect(5000)
 
                 val deadline = System.currentTimeMillis() + COMMAND_WAIT_MS
@@ -121,12 +155,24 @@ object ShutdownManager {
                     Thread.sleep(100)
                 }
 
+                // -1: no exit code. The machine went down or is still busy, so the command was accepted.
+                val exitStatus = if (channel.isClosed) channel.exitStatus else -1
+
                 channel.disconnect()
                 session.disconnect()
 
+                if (exitStatus > 0) {
+                    val reason = errorOutput.toString("UTF-8").trim()
+                    val detail = if (reason.isEmpty()) "" else ": $reason"
+                    return Result.failure(Exception("Komut başarısız oldu (çıkış kodu $exitStatus)$detail"))
+                }
                 return Result.success("Komut iletildi ($host): $command")
             } catch (e: Exception) {
                 val err = e.localizedMessage ?: e.message ?: ""
+                if (hostKeys.mismatch) {
+                    hostKeyErrorMsg = "Sunucu kimliği değişmiş ($host). Şifre gönderilmedi. " +
+                        "Bilgisayarı yeniden kurduysanız cihazı düzenleyip kayıtlı kimliği unutturun."
+                }
                 lastErrorMsg = when {
                     err.contains("Auth fail", ignoreCase = true) || err.contains("Auth cancel", ignoreCase = true) ->
                         if (useKey) "SSH anahtarı reddedildi!" else "Kullanıcı adı veya Şifre hatalı!"
@@ -138,7 +184,7 @@ object ShutdownManager {
             }
         }
 
-        return Result.failure(Exception(lastErrorMsg))
+        return Result.failure(Exception(hostKeyErrorMsg ?: lastErrorMsg))
     }
 
     private fun openSession(
@@ -146,9 +192,11 @@ object ShutdownManager {
         username: String,
         host: String,
         port: Int,
-        useKey: Boolean
+        useKey: Boolean,
+        hostKeys: PinnedHostKeyRepository
     ): Session {
         val jsch = JSch()
+        jsch.hostKeyRepository = hostKeys
         if (useKey) {
             val passphrase = device.sshKeyPassphrase.takeIf { it.isNotEmpty() }?.toByteArray(Charsets.UTF_8)
             jsch.addIdentity("maiwol", device.sshPrivateKey.toByteArray(Charsets.UTF_8), null, passphrase)
@@ -160,7 +208,7 @@ object ShutdownManager {
         }
 
         val config = Properties()
-        config["StrictHostKeyChecking"] = "no"
+        config["StrictHostKeyChecking"] = "yes"
         config["PreferredAuthentications"] = if (useKey) "publickey" else "password,keyboard-interactive"
         session.setConfig(config)
         session.timeout = 6000
@@ -187,6 +235,11 @@ object ShutdownManager {
         var connection: HttpURLConnection? = null
         return try {
             val url = URL(urlStr)
+            if (url.protocol.equals("http", ignoreCase = true) && !isLocalHost(url.host)) {
+                return Result.failure(
+                    Exception("Şifresiz http:// yalnızca yerel ağdaki adreslerde kullanılabilir. İnternet adresleri için https:// kullanın.")
+                )
+            }
             connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = method
             connection.connectTimeout = 6000
@@ -213,5 +266,35 @@ object ShutdownManager {
         } finally {
             connection?.disconnect()
         }
+    }
+
+    private fun isLocalHost(host: String): Boolean {
+        val addresses = InetAddress.getAllByName(host)
+        return addresses.isNotEmpty() && addresses.all(::isLocalAddress)
+    }
+
+    /** Home networks, this phone, and the private ranges VPNs such as Tailscale use. */
+    internal fun isLocalAddress(address: InetAddress): Boolean {
+        if (address.isLoopbackAddress || address.isSiteLocalAddress || address.isLinkLocalAddress) return true
+        val bytes = address.address
+        return when (address) {
+            is Inet4Address -> bytes[0].toInt() == 100 && (bytes[1].toInt() and 0xC0) == 0x40
+            is Inet6Address -> (bytes[0].toInt() and 0xFE) == 0xFC
+            else -> false
+        }
+    }
+}
+
+/** Keeps the start of a command's error text and drops the rest. */
+private class BoundedOutputStream(private val limit: Int) : ByteArrayOutputStream() {
+    @Synchronized
+    override fun write(b: Int) {
+        if (count < limit) super.write(b)
+    }
+
+    @Synchronized
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        val room = minOf(len, limit - count)
+        if (room > 0) super.write(b, off, room)
     }
 }

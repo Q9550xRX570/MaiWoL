@@ -401,7 +401,9 @@ class MainViewModel(
 
     fun sendShutdown(device: DeviceEntity, onResult: (Boolean, String?) -> Unit) {
         viewModelScope.launch {
-            val result = ShutdownManager.executeShutdown(device)
+            val result = ShutdownManager.executeShutdown(device) { hostKey ->
+                viewModelScope.launch { deviceDao.saveSshHostKeyIfMissing(device.id, hostKey) }
+            }
             result.fold(
                 onSuccess = { msg -> onResult(true, msg) },
                 onFailure = { err -> onResult(false, err.localizedMessage ?: err.message) }

@@ -863,7 +863,7 @@ fun HomeScreen(
                                             } else {
                                                 context.getString(R.string.shutdown_error, msg ?: "")
                                             }
-                                            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, text, if (success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
                                             viewModel.refreshDeviceStatus(context, target)
                                         }
                                     }

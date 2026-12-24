@@ -60,6 +60,7 @@ object BackupManager {
             dObj.put("sshAuthType", dev.sshAuthType)
             dObj.put("sshPrivateKey", dev.sshPrivateKey)
             dObj.put("sshKeyPassphrase", dev.sshKeyPassphrase)
+            dObj.put("sshHostKey", dev.sshHostKey)
             devArray.put(dObj)
         }
         plainRoot.put("devices", devArray)
@@ -182,7 +183,8 @@ object BackupManager {
                     shutdownHttpUrl = dObj.optString("shutdownHttpUrl", ""),
                     sshAuthType = dObj.optString("sshAuthType", "PASSWORD"),
                     sshPrivateKey = dObj.optString("sshPrivateKey", ""),
-                    sshKeyPassphrase = dObj.optString("sshKeyPassphrase", "")
+                    sshKeyPassphrase = dObj.optString("sshKeyPassphrase", ""),
+                    sshHostKey = dObj.optString("sshHostKey", "")
                 )
                 devicesList.add(dev)
             }
