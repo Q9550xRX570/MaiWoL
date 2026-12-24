@@ -37,6 +37,7 @@ fun DeviceItemCard(
     onChangeGroupRequest: () -> Unit,
     onEditRequest: () -> Unit,
     onScheduleRequest: () -> Unit,
+    onWakeHelpRequest: () -> Unit,
     onDeleteRequest: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -142,6 +143,14 @@ fun DeviceItemCard(
                                 onScheduleRequest()
                             },
                             leadingIcon = { Icon(Icons.Default.Schedule, contentDescription = null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.wake_help_title)) },
+                            onClick = {
+                                showMenu = false
+                                onWakeHelpRequest()
+                            },
+                            leadingIcon = { Icon(Icons.Default.HelpOutline, contentDescription = null) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.edit)) },

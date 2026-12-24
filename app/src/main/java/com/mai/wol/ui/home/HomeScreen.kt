@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 
 import com.mai.wol.R
 import com.mai.wol.MainViewModel
+import com.mai.wol.ui.diagnostics.WakeHelpScreen
 import com.mai.wol.ui.device.AddOrEditDeviceDialog
 import com.mai.wol.ui.schedule.DeviceSchedulesDialog
 import com.mai.wol.ui.settings.AdvancedFeaturesScreen
@@ -91,6 +92,7 @@ fun HomeScreen(
     val cardPortDisplay by viewModel.cardPortDisplay.collectAsState()
 
     var showAdvancedScreen by remember { mutableStateOf(false) }
+    var wakeHelpDevice by remember { mutableStateOf<DeviceEntity?>(null) }
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -147,6 +149,16 @@ fun HomeScreen(
             onRequestShizukuPermission = onRequestShizukuPermission,
             onSetShizukuEnabled = { viewModel.setShizukuEnabled(it) },
             onBack = { showAdvancedScreen = false }
+        )
+        return
+    }
+
+    wakeHelpDevice?.let { device ->
+        BackHandler { wakeHelpDevice = null }
+        WakeHelpScreen(
+            device = device,
+            packetCount = packetCount,
+            onBack = { wakeHelpDevice = null }
         )
         return
     }
@@ -802,6 +814,7 @@ fun HomeScreen(
                                                 onChangeGroupRequest = { deviceToChangeGroup = device },
                                                 onEditRequest = { deviceToEdit = device },
                                                 onScheduleRequest = { deviceToSchedule = device },
+                                                onWakeHelpRequest = { wakeHelpDevice = device },
                                                 onDeleteRequest = { deviceToDelete = device }
                                             )
                                         }
