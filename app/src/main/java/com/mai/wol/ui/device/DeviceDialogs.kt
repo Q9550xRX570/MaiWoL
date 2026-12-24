@@ -58,6 +58,7 @@ fun AddOrEditDeviceDialog(
     var localIp by remember { mutableStateOf(deviceToEdit?.localIp ?: "") }
     var portText by remember { mutableStateOf(deviceToEdit?.port?.toString() ?: "9") }
     var tcpPortText by remember { mutableStateOf(deviceToEdit?.tcpPort?.takeIf { it > 0 }?.toString() ?: "") }
+    var statusProtocol by remember { mutableStateOf(deviceToEdit?.statusProtocol ?: "TCP") }
     var secureOn by remember { mutableStateOf(deviceToEdit?.secureOnPassword ?: "") }
     var groupName by remember { mutableStateOf(deviceToEdit?.groupName ?: defaultGroup) }
 
@@ -144,7 +145,8 @@ fun AddOrEditDeviceDialog(
             sshAuthType = sshAuthType,
             sshPrivateKey = sshPrivateKey,
             sshKeyPassphrase = sshKeyPassphrase,
-            sshHostKey = sshHostKey
+            sshHostKey = sshHostKey,
+            statusProtocol = statusProtocol
         )
     }
 
@@ -239,10 +241,24 @@ fun AddOrEditDeviceDialog(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = stringResource(R.string.connection_check_desc),
+                    text = stringResource(if (statusProtocol == "UDP") R.string.connection_check_desc_udp else R.string.connection_check_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("TCP", "UDP").forEach { protocol ->
+                        FilterChip(
+                            selected = statusProtocol == protocol,
+                            onClick = {
+                                statusProtocol = protocol
+                                checkResult = null
+                            },
+                            enabled = !isChecking,
+                            label = { Text(protocol, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
 
                 OutlinedTextField(
                     value = tcpPortText,
@@ -250,8 +266,8 @@ fun AddOrEditDeviceDialog(
                         tcpPortText = it.filter { ch -> ch.isDigit() }.take(5)
                         checkResult = null
                     },
-                    label = { Text(stringResource(R.string.tcp_port_optional)) },
-                    placeholder = { Text(stringResource(R.string.tcp_port_hint)) },
+                    label = { Text(stringResource(if (statusProtocol == "UDP") R.string.udp_port_optional else R.string.tcp_port_optional)) },
+                    placeholder = { Text(if (statusProtocol == "UDP") portText else stringResource(R.string.tcp_port_hint)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()

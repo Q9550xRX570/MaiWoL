@@ -285,6 +285,8 @@ class MainViewModel(
 
     private fun startStatusCheck(context: Context, device: DeviceEntity, replace: Boolean) {
         if (!replace && device.id in wakeWatches) return
+        // A check can outlast a short interval. Let it finish, or the badge would never change.
+        if (!replace && statusJobs[device.id]?.isActive == true) return
         if (replace) wakeWatches.remove(device.id)
         statusJobs[device.id]?.cancel()
         statusJobs[device.id] = viewModelScope.launch {
@@ -320,7 +322,7 @@ class MainViewModel(
                     if (!isActive) return@launch
                     last = DeviceStatusChecker.checkStatus(appContext, device)
                     if (!isActive) return@launch
-                    if (last.status == DeviceStatus.ONLINE) {
+                    if (last.status.answered) {
                         statusMisses[device.id] = 0
                         _deviceStatuses.update { it + (device.id to last) }
                         return@launch

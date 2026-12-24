@@ -154,6 +154,7 @@
     <string name="dns_query_description">Domain and IP resolution tool</string>
     <string name="ping_tool_description">Network latency and packet loss test</string>
     <string name="status_online">Online</string>
+    <string name="status_reachable">Reachable</string>
     <string name="status_standby">Offline</string>
     <string name="status_unreachable">Unreachable</string>
     <string name="status_checking">Checking...</string>
@@ -242,7 +243,9 @@
     <string name="arm64_recommended">ARM64 v8A recommended</string>
 
     <string name="connection_check">Connection Check</string>
-    <string name="connection_check_desc">Enter a TCP port to check that port. Leave it empty and MaiWoL looks for a normal reply from the computer. The card says on, off, or unreachable. This works even if remote shutdown is off.</string>
+    <string name="connection_check_desc">On: the computer answered. Off: no answer, but the phone is on the same network, so a wake packet can be sent to it. Unreachable: no answer, and the phone is on another network. With a TCP port only that port is tried. Leave it empty to try the common ones.</string>
+    <string name="connection_check_desc_udp">Reachable: the computer answered over UDP. Unreachable: no answer. A firewall can stay silent while the computer is on; use TCP then.</string>
+    <string name="udp_port_optional">UDP Port (optional, default: WoL port)</string>
     <string name="tcp_port_optional">TCP Port (optional)</string>
     <string name="tcp_port_hint">445, 22, 3389…</string>
     <string name="check_now">Check Now</string>

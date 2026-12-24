@@ -28,5 +28,7 @@ data class DeviceEntity(
     val sshPrivateKey: String = "",
     val sshKeyPassphrase: String = "",
     // İlk başarılı girişte kaydedilen SSH sunucu anahtarı (hex). Boşsa henüz öğrenilmedi.
-    val sshHostKey: String = ""
+    val sshHostKey: String = "",
+    // Durum kontrolü: "TCP" veya "UDP". Port tcpPort alanındadır; UDP'de boşsa WoL portu kullanılır.
+    val statusProtocol: String = "TCP"
 )

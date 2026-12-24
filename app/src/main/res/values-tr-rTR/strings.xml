@@ -154,6 +154,7 @@
     <string name="dns_query_description">Domain ve IP çözümleme aracı</string>
     <string name="ping_tool_description">Ağ gecikmesi ve paket kaybı testi</string>
     <string name="status_online">Açık</string>
+    <string name="status_reachable">Ulaşılıyor</string>
     <string name="status_standby">Kapalı</string>
     <string name="status_unreachable">Ulaşılamadı</string>
     <string name="status_checking">Kontrol ediliyor...</string>
@@ -242,7 +243,9 @@
     <string name="arm64_recommended">ARM64 v8A önerilir</string>
 
     <string name="connection_check">Bağlantı Kontrolü</string>
-    <string name="connection_check_desc">TCP portu yazarsan kontrol o porttan yapılır. Boş bırakırsan bilgisayardan normal bir cevap aranır. Kart açık, kapalı ya da ulaşılamadı der. Uzaktan kapatma kapalı olsa da çalışır.</string>
+    <string name="connection_check_desc">Açık: bilgisayar cevap verdi. Kapalı: cevap yok ama telefon aynı ağda, uyandırma paketi gönderilebilir. Ulaşılamadı: cevap yok ve telefon başka bir ağda. TCP portu yazarsan yalnızca o port denenir. Boş bırakırsan yaygın portlar denenir.</string>
+    <string name="connection_check_desc_udp">Ulaşılıyor: bilgisayar UDP üzerinden cevap verdi. Ulaşılamadı: cevap yok. Güvenlik duvarı bilgisayar açıkken de sessiz kalabilir; o durumda TCP kullan.</string>
+    <string name="udp_port_optional">UDP Portu (isteğe bağlı, varsayılan: WoL portu)</string>
     <string name="tcp_port_optional">TCP Portu (isteğe bağlı)</string>
     <string name="tcp_port_hint">445, 22, 3389…</string>
     <string name="check_now">Şimdi Kontrol Et</string>

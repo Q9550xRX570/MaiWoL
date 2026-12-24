@@ -293,6 +293,12 @@ fun DeviceStatusBadge(
             stringResource(R.string.status_online)
         )
 
+        DeviceStatus.REACHABLE -> Triple(
+            Color(0xFF4CAF50).copy(alpha = 0.15f),
+            Color(0xFF2E7D32),
+            stringResource(R.string.status_reachable)
+        )
+
         DeviceStatus.STANDBY -> Triple(
             Color(0xFFFFB300).copy(alpha = 0.15f),
             Color(0xFFE65100),

@@ -13,9 +13,14 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
+import java.net.ConnectException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.PortUnreachableException
 import java.net.Socket
+import java.net.SocketTimeoutException
 import kotlin.coroutines.cancellation.CancellationException
 
 data class ScannedDevice(
@@ -27,8 +32,12 @@ data class ScannedDevice(
 enum class DeviceStatus {
     CHECKING,
     ONLINE,
+    /** UDP check only: the computer answered, which says nothing about a service running on it. */
+    REACHABLE,
     STANDBY,
-    UNREACHABLE
+    UNREACHABLE;
+
+    val answered: Boolean get() = this == ONLINE || this == REACHABLE
 }
 
 enum class StatusReason {
@@ -60,7 +69,7 @@ data class StatusResult(
             if (previous == null || previous.status == DeviceStatus.CHECKING) {
                 return SettledStatus(next, 0)
             }
-            if (next.status == DeviceStatus.ONLINE) {
+            if (next.status.answered) {
                 return SettledStatus(next, 0)
             }
             if (previous.status == next.status && previous.reason == next.reason && previous.detail == next.detail) {
@@ -278,6 +287,7 @@ object DeviceStatusChecker {
             effectiveLocalIp.isNotBlank() &&
             sameIpv4Subnet(localNet.address, effectiveLocalIp, prefixForLanCompare(localNet.prefixLength))
 
+        val useUdp = device.statusProtocol.equals("UDP", ignoreCase = true)
         val useTcp = device.tcpPort in 1..65535
         val hosts = buildList {
             if (isPhoneOnSameSubnet) {
@@ -291,17 +301,26 @@ object DeviceStatusChecker {
 
         for (host in hosts) {
             ensureActive()
+            if (useUdp) {
+                val udpPort = if (useTcp) device.tcpPort else device.port
+                if (isUdpReachable(host, udpPort, 800)) {
+                    return@withContext StatusResult(DeviceStatus.REACHABLE)
+                }
+                continue
+            }
+            // On the same network a refusal comes from the computer itself. Over the internet it may be the router.
+            val refusalCounts = isPhoneOnSameSubnet && host == effectiveLocalIp
             val answered = if (useTcp) {
-                isTcpOpen(host, device.tcpPort, 800)
+                isTcpOpen(host, device.tcpPort, 800, refusalCounts)
             } else {
-                anyOsPortOpen(host)
+                anyOsPortOpen(host, refusalCounts)
             }
             if (answered) {
                 return@withContext StatusResult(DeviceStatus.ONLINE)
             }
         }
 
-        if (isPhoneOnSameSubnet) {
+        if (isPhoneOnSameSubnet && !useUdp) {
             return@withContext StatusResult(DeviceStatus.STANDBY)
         }
 
@@ -331,15 +350,62 @@ object DeviceStatusChecker {
 
     internal fun isSshBanner(line: String): Boolean = line.trimStart().startsWith("SSH-")
 
-    private suspend fun anyOsPortOpen(host: String): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun anyOsPortOpen(host: String, refusalCounts: Boolean): Boolean = withContext(Dispatchers.IO) {
         val ports = listOf(445, 22, 3389, 135, 80)
         val jobs = ports.map { port ->
-            async { isTcpOpen(host, port, 500) }
+            async { isTcpOpen(host, port, 500, refusalCounts) }
         }
         jobs.awaitAll().any { it }
     }
 
-    internal suspend fun isTcpOpen(host: String, port: Int, timeoutMs: Int): Boolean {
+    /**
+     * UDP has no handshake. A reply, or the "port closed" notice a running computer sends back, proves
+     * it is there. Silence cannot be told apart from a firewall, so it counts as not reachable.
+     */
+    internal suspend fun isUdpReachable(host: String, port: Int, timeoutMs: Int): Boolean {
+        if (host.isBlank() || isBroadcastAddress(host) || port !in 1..65535) return false
+        return withContext(Dispatchers.IO) {
+            val socket = DatagramSocket()
+            val closeOnCancel = coroutineContext.job.invokeOnCompletion { error ->
+                if (error != null) runCatching { socket.close() }
+            }
+            try {
+                socket.connect(InetSocketAddress(InetAddress.getByName(host), port))
+                socket.soTimeout = (timeoutMs / UDP_ATTEMPTS).coerceAtLeast(1)
+                repeat(UDP_ATTEMPTS) {
+                    try {
+                        socket.send(DatagramPacket(ByteArray(1), 1))
+                        socket.receive(DatagramPacket(ByteArray(64), 64))
+                        return@withContext true
+                    } catch (_: SocketTimeoutException) {
+                        ensureActive()
+                    }
+                }
+                false
+            } catch (_: PortUnreachableException) {
+                true
+            } catch (e: Exception) {
+                ensureActive()
+                if (e is CancellationException) throw e
+                false
+            } finally {
+                closeOnCancel.dispose()
+                runCatching { socket.close() }
+            }
+        }
+    }
+
+    private const val UDP_ATTEMPTS = 2
+
+    private fun isRefusal(error: Exception): Boolean =
+        error is ConnectException && error.message.orEmpty().contains("refused", ignoreCase = true)
+
+    internal suspend fun isTcpOpen(
+        host: String,
+        port: Int,
+        timeoutMs: Int,
+        refusalCounts: Boolean = false
+    ): Boolean {
         if (host.isBlank() || isBroadcastAddress(host) || port !in 1..65535) return false
         return withContext(Dispatchers.IO) {
             val socket = Socket()
@@ -352,7 +418,7 @@ object DeviceStatusChecker {
             } catch (e: Exception) {
                 ensureActive()
                 if (e is CancellationException) throw e
-                false
+                refusalCounts && isRefusal(e)
             } finally {
                 closeOnCancel.dispose()
                 runCatching { socket.close() }

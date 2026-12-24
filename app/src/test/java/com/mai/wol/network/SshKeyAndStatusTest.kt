@@ -184,4 +184,34 @@ class SshKeyAndStatusTest {
             assertFalse(DeviceStatusChecker.readSshBanner("127.0.0.1", server.localPort, 2000))
         }
     }
+
+    private fun freeTcpPort(): Int = java.net.ServerSocket(0).use { it.localPort }
+
+    @Test
+    fun refusedTcpConnectionCountsOnlyWhenAsked() = runBlocking {
+        val port = freeTcpPort()
+        assertEquals(false, DeviceStatusChecker.isTcpOpen("127.0.0.1", port, 500))
+        assertEquals(true, DeviceStatusChecker.isTcpOpen("127.0.0.1", port, 500, refusalCounts = true))
+    }
+
+    @Test
+    fun closedUdpPortStillProvesTheComputerIsThere() = runBlocking {
+        val port = java.net.DatagramSocket(0).use { it.localPort }
+        assertEquals(true, DeviceStatusChecker.isUdpReachable("127.0.0.1", port, 800))
+    }
+
+    @Test
+    fun silentUdpPortIsNotReachable() = runBlocking {
+        java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1")).use { silent ->
+            assertEquals(false, DeviceStatusChecker.isUdpReachable("127.0.0.1", silent.localPort, 400))
+        }
+    }
+
+    @Test
+    fun reachableShowsImmediatelyLikeOnline() {
+        val settled = StatusResult.settle(
+            StatusResult(DeviceStatus.UNREACHABLE), StatusResult(DeviceStatus.REACHABLE), 0
+        )
+        assertEquals(DeviceStatus.REACHABLE, settled.result.status)
+    }
 }

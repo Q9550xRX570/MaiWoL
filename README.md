@@ -24,9 +24,12 @@ A magic packet is six `0xFF` bytes and the MAC address repeated sixteen times. M
 
 ## Is it on?
 
-The card says on, off, or unreachable. Nothing else.
+Choose TCP or UDP for each computer.
 
-Enter a TCP port and that port is the check. Leave it empty and MaiWoL looks for a normal reply from the computer. One miss does not flip the card. A second miss does. Tapping the badge checks once and shows that result immediately.
+- TCP says on, off, or unreachable. Off means no answer while the phone is on the same network. Enter a port and that port is the check, or leave it empty to try the common ones. On your own network a refused connection also counts as on.
+- UDP says reachable or unreachable. A firewall that stays silent looks unreachable, so TCP is the better choice there.
+
+One miss does not flip the card. A second miss does. Tapping the badge checks once and shows that result immediately.
 
 After a wake, MaiWoL asks again with the same check. An answer turns the card on. Two misses leave it off or unreachable.
 
