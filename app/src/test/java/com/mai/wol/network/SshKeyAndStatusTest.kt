@@ -103,9 +103,9 @@ class SshKeyAndStatusTest {
 
     @Test
     fun oneMissKeepsThePreviousStatus() {
-        val online = StatusResult(DeviceStatus.ONLINE, StatusReason.TCP_PORT, "445")
-        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.SAME_SUBNET_SILENT)
-        val unreachable = StatusResult(DeviceStatus.UNREACHABLE, StatusReason.NO_ROUTE)
+        val online = StatusResult(DeviceStatus.ONLINE, StatusReason.PORT_ACCEPTED, "445")
+        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.PING_ONLY)
+        val unreachable = StatusResult(DeviceStatus.UNREACHABLE, StatusReason.SILENT)
 
         val firstMiss = StatusResult.settle(online, offline, 0)
         assertEquals(online, firstMiss.result)
@@ -122,9 +122,9 @@ class SshKeyAndStatusTest {
 
     @Test
     fun onlineResultShowsImmediatelyAndClearsMisses() {
-        val udp = StatusResult(DeviceStatus.ONLINE, StatusReason.UDP_RESPONSE, "9")
-        val tcp = StatusResult(DeviceStatus.ONLINE, StatusReason.TCP_PORT, "445")
-        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.SAME_SUBNET_SILENT)
+        val udp = StatusResult(DeviceStatus.ONLINE, StatusReason.UDP_ANSWER, "9")
+        val tcp = StatusResult(DeviceStatus.ONLINE, StatusReason.PORT_ACCEPTED, "445")
+        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.PING_ONLY)
 
         val upgraded = StatusResult.settle(udp, tcp, 1)
         assertEquals(tcp, upgraded.result)
@@ -188,10 +188,10 @@ class SshKeyAndStatusTest {
     private fun freeTcpPort(): Int = java.net.ServerSocket(0).use { it.localPort }
 
     @Test
-    fun refusedTcpConnectionCountsOnlyWhenAsked() = runBlocking {
+    fun refusalIsToldApartFromSilence() = runBlocking {
         val port = freeTcpPort()
         assertEquals(false, DeviceStatusChecker.isTcpOpen("127.0.0.1", port, 500))
-        assertEquals(true, DeviceStatusChecker.isTcpOpen("127.0.0.1", port, 500, refusalCounts = true))
+        assertEquals(DeviceStatusChecker.TcpAnswer.REFUSED, DeviceStatusChecker.askTcp("127.0.0.1", port, 500))
     }
 
     @Test

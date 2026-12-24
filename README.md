@@ -30,6 +30,7 @@ A magic packet is six `0xFF` bytes and the MAC address repeated sixteen times. M
 Each computer is checked over TCP or UDP. The app picks one: TCP when SSH, a port, or a local address is set, and UDP when there is only an internet address. You can choose yourself.
 
 - TCP: **on** when an operating system answers, **off** when only ping does, **unreachable** when nothing does. Many computers do not answer ping once they are off, so they show as unreachable.
+  With SSH the app compares the saved server identity, so another device at the same address does not count. An internet address counts as on only through a port you entered or SSH, because the router answers on the others.
 - UDP: **reached** when anything answers, otherwise **unreachable**.
 
 One miss does not flip the card. A second miss does. Tapping the badge checks once and shows that result immediately.

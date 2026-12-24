@@ -385,4 +385,19 @@
     <string name="paste_from_clipboard">Paste from Clipboard</string>
     <string name="ssh_key_use">Use Key</string>
     <string name="ssh_key_is_public">This is the public key. The private key is needed here; it starts with -----BEGIN.</string>
+
+    <!-- Why a status was chosen -->
+    <string name="reason_ssh_identity">%1$s: SSH answered with the saved identity of this computer.</string>
+    <string name="reason_ssh_answer">%1$s: an SSH server answered. Its identity is not saved yet, so test the SSH sign-in once and save.</string>
+    <string name="reason_port_accepted">%1$s accepted a connection.</string>
+    <string name="reason_port_refused">%1$s refused the connection. Only a running system does that.</string>
+    <string name="reason_udp_answer">%1$s answered over UDP.</string>
+    <string name="reason_ping_only">%1$s answers ping, but no system does.</string>
+    <string name="reason_ssh_missing">%1$s: something is there, but SSH does not answer. Another device may have this address now.</string>
+    <string name="reason_other_computer">%1$s answers with a different SSH identity, so it is not this computer.</string>
+    <string name="reason_intercepted">%1$s: a VPN app or the provider answers in place of the computer.</string>
+    <string name="reason_own_address">The local IP is the address of this phone. Correct it.</string>
+    <string name="reason_only_at_home">A local IP cannot be reached over mobile data. Add an internet address or use a VPN.</string>
+    <string name="reason_no_address">No address to check. Enter a local IP or an internet address.</string>
+    <string name="reason_silent">No answer from %1$s.</string>
 </resources>

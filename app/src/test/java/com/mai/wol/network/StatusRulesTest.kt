@@ -4,82 +4,136 @@ import com.mai.wol.data.DeviceEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StatusRulesTest {
 
     private val home = PhoneNetwork(PhoneLink.LAN, local = LocalIpv4("192.168.1.5", 24))
+    private val otherWifi = PhoneNetwork(PhoneLink.LAN, local = LocalIpv4("192.168.7.5", 24))
+    private val vpn = home.copy(vpn = true, local = LocalIpv4("10.8.0.2", 24))
     private val mobile = PhoneNetwork(PhoneLink.MOBILE, local = LocalIpv4("10.20.30.40", 30))
     private val lan = "192.168.1.20"
     private val wan = "home.example"
+    private val allPorts = (1..65535).toSet()
 
     private class FakeProbes(
-        val system: Set<String> = emptySet(),
+        val open: Map<String, Set<Int>> = emptyMap(),
+        val refusing: Set<String> = emptySet(),
+        val ssh: Map<String, SshAnswer> = emptyMap(),
         val udp: Set<String> = emptySet(),
         val ping: Set<String> = emptySet()
-    ) : DeviceStatusChecker.Probes {
-        val asked = mutableListOf<Triple<String, List<Int>, Boolean>>()
-        override suspend fun systemAnswers(host: String, ports: List<Int>, refusalCounts: Boolean): Boolean {
-            asked.add(Triple(host, ports, refusalCounts))
-            return host in system
+    ) : StatusProbes {
+        val asked = mutableSetOf<String>()
+        override suspend fun ssh(host: String, port: Int, savedKey: String): SshAnswer {
+            asked.add(host)
+            return ssh[host] ?: SshAnswer.NONE
         }
-        override suspend fun udpAnswers(host: String, port: Int) = host in udp
-        override suspend fun pingAnswers(host: String) = host in ping
+        override suspend fun tcp(host: String, ports: List<Int>): PortAnswers {
+            asked.add(host)
+            return PortAnswers(ports.firstOrNull { it in open[host].orEmpty() }, ports.first().takeIf { host in refusing })
+        }
+        override suspend fun isIntercepted(host: String) = 25_000 in open[host].orEmpty()
+        override suspend fun udp(host: String, port: Int) = host in udp
+        override suspend fun ping(host: String) = host in ping
     }
 
     private fun device(protocol: String = "TCP", localIp: String = lan, wanAddress: String = wan) =
         DeviceEntity(name = "PC", macAddress = "x", localIp = localIp, ipAddress = wanAddress, statusProtocol = protocol)
 
-    private fun status(device: DeviceEntity, phone: PhoneNetwork, probes: FakeProbes) =
-        runBlocking { DeviceStatusChecker.evaluate(device, phone, probes).status }
+    private val sshDevice = device().copy(shutdownType = "SSH", sshHostKey = "aa")
+
+    private fun check(device: DeviceEntity, phone: PhoneNetwork, probes: FakeProbes = FakeProbes()) =
+        runBlocking { StatusEvaluator(device, phone, probes).status() }.let { it.status to it.reason }
+
+    private fun started(device: DeviceEntity, phone: PhoneNetwork, probes: FakeProbes) =
+        runBlocking { StatusEvaluator(device, phone, probes).hasStarted() }
 
     @Test
-    fun tcpFollowsTheThreeStatesOnAnyNetwork() {
-        for ((phone, host) in listOf(home to lan, mobile to wan)) {
-            assertEquals(DeviceStatus.ONLINE, status(device(), phone, FakeProbes(system = setOf(host), ping = setOf(host))))
-            assertEquals(DeviceStatus.STANDBY, status(device(), phone, FakeProbes(ping = setOf(host))))
-            assertEquals(DeviceStatus.UNREACHABLE, status(device(), phone, FakeProbes()))
+    fun theThreeTcpStates() {
+        assertEquals(DeviceStatus.ONLINE to StatusReason.PORT_ACCEPTED, check(device(), home, FakeProbes(open = mapOf(lan to setOf(445)))))
+        assertEquals(DeviceStatus.ONLINE to StatusReason.PORT_REFUSED, check(device(), home, FakeProbes(refusing = setOf(lan))))
+        assertEquals(DeviceStatus.STANDBY to StatusReason.PING_ONLY, check(device(), home, FakeProbes(ping = setOf(lan))))
+        assertEquals(DeviceStatus.STANDBY to StatusReason.PING_ONLY, check(device(), mobile, FakeProbes(ping = setOf(wan))))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.SILENT, check(device(), home))
+    }
+
+    @Test
+    fun anotherDeviceWithTheSameAddressIsNotThisComputer() {
+        val stranger = FakeProbes(open = mapOf(lan to setOf(22, 80, 445)), ssh = mapOf(lan to SshAnswer.OTHER_KEY), ping = setOf(lan))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.OTHER_COMPUTER, check(sshDevice, home, stranger))
+        assertFalse(started(sshDevice, home, stranger))
+        // A television that refuses everything, while SSH should have answered.
+        assertEquals(DeviceStatus.STANDBY to StatusReason.SSH_MISSING, check(sshDevice, home, FakeProbes(refusing = setOf(lan))))
+    }
+
+    @Test
+    fun savedIdentityProvesTheComputerOnAnyNetwork() {
+        for ((phone, host) in listOf(home to lan, vpn to lan, otherWifi to lan, mobile to wan)) {
+            val same = FakeProbes(ssh = mapOf(host to SshAnswer.SAME_KEY))
+            assertEquals(DeviceStatus.ONLINE to StatusReason.SSH_IDENTITY, check(sshDevice, phone, same))
+            assertTrue(started(sshDevice, phone, same))
         }
+    }
+
+    @Test
+    fun routerPortsDoNotTurnTheComputerOn() {
+        val router = FakeProbes(open = mapOf(wan to setOf(22, 80, 443, 445)), ping = setOf(wan))
+        assertEquals(DeviceStatus.STANDBY to StatusReason.PING_ONLY, check(device(), mobile, router))
+        assertFalse(started(device(), mobile, router))
+        assertEquals(DeviceStatus.STANDBY to StatusReason.PING_ONLY,
+            check(sshDevice, mobile, FakeProbes(ssh = mapOf(wan to SshAnswer.OTHER_KEY), ping = setOf(wan))))
+        // The port the user entered is forwarded to the computer.
+        assertEquals(DeviceStatus.ONLINE to StatusReason.PORT_ACCEPTED, check(device().copy(tcpPort = 443), mobile, router))
+        // At home it is not even asked.
+        check(device(), home, router)
+        assertEquals(setOf(wan, lan), router.asked + lan)
+    }
+
+    @Test
+    fun vpnAppsAndProvidersThatAnswerForOthersAreNotBelieved() {
+        val acceptsAll = FakeProbes(open = mapOf(lan to allPorts, wan to allPorts))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.INTERCEPTED, check(device(wanAddress = ""), vpn, acceptsAll))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.INTERCEPTED, check(device().copy(tcpPort = 80), mobile, acceptsAll))
+        val refusesAll = FakeProbes(refusing = setOf(lan, wan))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.SILENT, check(device(), vpn, refusesAll))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.SILENT, check(device(), otherWifi, refusesAll))
+        // A real computer behind the VPN still shows as on.
+        assertEquals(DeviceStatus.ONLINE to StatusReason.PORT_ACCEPTED, check(device(), vpn, FakeProbes(open = mapOf(lan to setOf(3389)))))
+    }
+
+    @Test
+    fun missingOrImpossibleAddressesAreExplained() {
+        val probes = FakeProbes(open = mapOf(lan to setOf(80)), refusing = setOf("192.168.1.5"), ping = setOf(lan))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.ONLY_AT_HOME, check(device(wanAddress = ""), mobile, probes))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.NO_ADDRESS, check(device(localIp = "", wanAddress = ""), home, probes))
+        assertEquals(emptySet<String>(), probes.asked)
+    }
+
+    @Test
+    fun phoneDoesNotAnswerForTheComputer() {
+        val own = device(localIp = "192.168.1.5", wanAddress = "")
+        val probes = FakeProbes(refusing = setOf("192.168.1.5"), ping = setOf("192.168.1.5"))
+        assertEquals(DeviceStatus.UNREACHABLE to StatusReason.OWN_ADDRESS, check(own, home, probes))
+        assertFalse(started(own, home, probes))
     }
 
     @Test
     fun udpIsReachedByAnyAnswer() {
         val udp = device("UDP")
-        assertEquals(DeviceStatus.REACHABLE, status(udp, home, FakeProbes(udp = setOf(lan))))
-        assertEquals(DeviceStatus.REACHABLE, status(udp, home, FakeProbes(ping = setOf(lan))))
-        assertEquals(DeviceStatus.REACHABLE, status(udp, mobile, FakeProbes(system = setOf(wan))))
-        assertEquals(DeviceStatus.UNREACHABLE, status(udp, mobile, FakeProbes()))
+        assertEquals(DeviceStatus.REACHABLE, check(udp, home, FakeProbes(udp = setOf(lan))).first)
+        assertEquals(DeviceStatus.REACHABLE, check(udp, home, FakeProbes(ping = setOf(lan))).first)
+        assertEquals(DeviceStatus.REACHABLE, check(udp, home, FakeProbes(open = mapOf(lan to setOf(445)))).first)
+        assertEquals(DeviceStatus.UNREACHABLE, check(udp, mobile).first)
     }
 
     @Test
-    fun routerIsNotMistakenForTheComputer() {
-        // At home the internet address leads to the router, which always answers.
-        val probes = FakeProbes(system = setOf(wan), ping = setOf(wan))
-        assertEquals(DeviceStatus.UNREACHABLE, status(device(), home, probes))
-
-        val away = FakeProbes()
-        status(device(), mobile, away)
-        val (_, ports, refusalCounts) = away.asked.first { it.first == wan }
-        assertFalse(80 in ports)
-        assertFalse(refusalCounts)
-    }
-
-    @Test
-    fun portsTheUserEnteredAreTried() {
-        val probes = FakeProbes()
-        status(device().copy(shutdownType = "SSH", shutdownPort = 2222, tcpPort = 8443), mobile, probes)
-        assertEquals(listOf(8443, 2222), probes.asked.first { it.first == wan }.second)
-        val atHome = probes.asked.first { it.first == lan }.second
-        assertTrue(atHome.containsAll(listOf(8443, 2222, 445, 22)))
-    }
-
-    @Test
-    fun waitingForAWakeNeedsMoreThanAPing() = runBlocking {
-        assertFalse(DeviceStatusChecker.hasStarted(device(), mobile, FakeProbes(ping = setOf(wan))))
-        assertFalse(DeviceStatusChecker.hasStarted(device("UDP"), mobile, FakeProbes(udp = setOf(wan), ping = setOf(wan))))
-        assertTrue(DeviceStatusChecker.hasStarted(device("UDP"), home, FakeProbes(udp = setOf(lan))))
-        assertTrue(DeviceStatusChecker.hasStarted(device(), home, FakeProbes(system = setOf(lan))))
+    fun waitingForAWakeNeedsMoreThanAPing() {
+        assertFalse(started(device(), mobile, FakeProbes(ping = setOf(wan))))
+        assertFalse(started(device("UDP"), mobile, FakeProbes(udp = setOf(wan), ping = setOf(wan))))
+        assertTrue(started(device("UDP"), home, FakeProbes(udp = setOf(lan))))
+        assertTrue(started(device(), home, FakeProbes(open = mapOf(lan to setOf(445)))))
     }
 
     @Test
@@ -105,10 +159,13 @@ class StatusRulesTest {
     }
 
     @Test
-    fun firstTcpAnswerIsEnough() = runBlocking {
+    fun realPortsAreAsked() = runBlocking {
         java.net.ServerSocket(0).use { server ->
-            assertTrue(DeviceStatusChecker.anyTcpAnswers("127.0.0.1", listOf(1, server.localPort, 2), refusalCounts = false))
+            assertEquals(server.localPort, DeviceStatusChecker.askPorts("127.0.0.1", listOf(1, server.localPort, 2), 500).accepted)
+            assertFalse(NetworkProbes(home).isIntercepted("127.0.0.1"))
         }
-        assertFalse(DeviceStatusChecker.anyTcpAnswers("127.0.0.1", listOf(1, 2), refusalCounts = false))
+        val closed = DeviceStatusChecker.askPorts("127.0.0.1", listOf(1, 2), 500)
+        assertNull(closed.accepted)
+        assertTrue(closed.refused in listOf(1, 2))
     }
 }

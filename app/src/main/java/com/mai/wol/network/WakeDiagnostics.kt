@@ -212,7 +212,7 @@ object WakeDiagnostics {
     }
 
     /** Private only when written as an address. Names are judged after the lookup. */
-    private fun isPrivate(value: String): Boolean {
+    internal fun isPrivate(value: String): Boolean {
         val address = ipv4ToInt(value) ?: return false
         val first = address ushr 24
         val second = (address ushr 16) and 0xFF

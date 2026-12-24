@@ -9,7 +9,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -44,16 +43,22 @@ enum class DeviceStatus {
     val answered: Boolean get() = this == ONLINE || this == REACHABLE
 }
 
+/** Why the status is what it is. The device form shows it after a check. */
 enum class StatusReason {
     NOT_CHECKED,
-    SSH_BANNER,
-    TCP_PORT,
-    SERVICE_PORT,
-    PING_REPLY,
-    WAN_PORT,
-    UDP_RESPONSE,
-    SAME_SUBNET_SILENT,
-    NO_ROUTE
+    SSH_IDENTITY,
+    SSH_ANSWER,
+    PORT_ACCEPTED,
+    PORT_REFUSED,
+    UDP_ANSWER,
+    PING_ONLY,
+    SSH_MISSING,
+    OTHER_COMPUTER,
+    INTERCEPTED,
+    OWN_ADDRESS,
+    ONLY_AT_HOME,
+    NO_ADDRESS,
+    SILENT
 }
 
 data class StatusResult(
@@ -76,7 +81,7 @@ data class StatusResult(
             if (next.status.answered) {
                 return SettledStatus(next, 0)
             }
-            if (previous.status == next.status && previous.reason == next.reason && previous.detail == next.detail) {
+            if (previous.status == next.status) {
                 return SettledStatus(next, 0)
             }
             val misses = pendingMisses + 1
@@ -270,92 +275,22 @@ object NetworkScanner {
 
 object DeviceStatusChecker {
 
-    /** What can be asked of an address. Tests replace it. */
-    internal interface Probes {
-        /** An operating system accepted or, where [refusalCounts], refused a connection. */
-        suspend fun systemAnswers(host: String, ports: List<Int>, refusalCounts: Boolean): Boolean
-        suspend fun udpAnswers(host: String, port: Int): Boolean
-        suspend fun pingAnswers(host: String): Boolean
-    }
-
-    private data class Target(val host: String, val ports: List<Int>, val refusalCounts: Boolean)
-
-    private val COMMON_PORTS = listOf(445, 22, 3389, 135, 80)
-
     /**
-     * TCP: ONLINE when an operating system answers, STANDBY when only ping does, UNREACHABLE when
+     * TCP: ONLINE when the computer's system answers, STANDBY when only ping does, UNREACHABLE when
      * nothing does. UDP: REACHABLE when anything answers, otherwise UNREACHABLE.
      */
     suspend fun checkStatus(context: Context, device: DeviceEntity): StatusResult = withContext(Dispatchers.IO) {
-        evaluate(device, WakeDiagnostics.readPhoneNetwork(context), NetworkProbes)
+        evaluator(context, device).status()
     }
 
-    /**
-     * Whether the computer has started. Stricter than the badge: a router that answers ping for a
-     * sleeping computer must not end the wait after a wake.
-     */
     suspend fun hasStarted(context: Context, device: DeviceEntity): Boolean = withContext(Dispatchers.IO) {
-        hasStarted(device, WakeDiagnostics.readPhoneNetwork(context), NetworkProbes)
+        evaluator(context, device).hasStarted()
     }
 
-    internal suspend fun evaluate(device: DeviceEntity, phone: PhoneNetwork, probes: Probes): StatusResult {
-        val isUdp = StatusProtocols.resolve(device).protocol == StatusProtocol.UDP
-        var onlyPing = false
-        for (target in targets(device, phone)) {
-            currentCoroutineContext().ensureActive()
-            if (isUdp && probes.udpAnswers(target.host, udpPort(device))) return StatusResult(DeviceStatus.REACHABLE)
-            if (probes.systemAnswers(target.host, target.ports, target.refusalCounts)) {
-                return StatusResult(if (isUdp) DeviceStatus.REACHABLE else DeviceStatus.ONLINE)
-            }
-            if (probes.pingAnswers(target.host)) {
-                if (isUdp) return StatusResult(DeviceStatus.REACHABLE)
-                onlyPing = true
-            }
-        }
-        return StatusResult(if (onlyPing) DeviceStatus.STANDBY else DeviceStatus.UNREACHABLE)
+    private fun evaluator(context: Context, device: DeviceEntity): StatusEvaluator {
+        val phone = WakeDiagnostics.readPhoneNetwork(context)
+        return StatusEvaluator(device, phone, NetworkProbes(phone))
     }
-
-    internal suspend fun hasStarted(device: DeviceEntity, phone: PhoneNetwork, probes: Probes): Boolean {
-        val isUdp = StatusProtocols.resolve(device).protocol == StatusProtocol.UDP
-        return targets(device, phone).any { target ->
-            currentCoroutineContext().ensureActive()
-            probes.systemAnswers(target.host, target.ports, target.refusalCounts) ||
-                (isUdp && target.refusalCounts && probes.udpAnswers(target.host, udpPort(device)))
-        }
-    }
-
-    private fun udpPort(device: DeviceEntity) = if (device.tcpPort in 1..65535) device.tcpPort else device.port
-
-    private fun targets(device: DeviceEntity, phone: PhoneNetwork): List<Target> {
-        val known = StatusProtocols.knownPorts(device)
-        val lan = WakeDiagnostics.lanAddress(device).takeUnless(::isBroadcastAddress).orEmpty()
-        val wan = device.ipAddress.trim().takeUnless { it == lan || isPrivateIp(it) || isBroadcastAddress(it) }.orEmpty()
-        val isHome = WakeDiagnostics.isOnSameNetwork(device, phone)
-
-        // At home or through a VPN a refusal comes from the computer itself. Elsewhere it may be the router.
-        val lanTarget = Target(lan, (known + COMMON_PORTS).distinct(), refusalCounts = isHome || phone.vpn)
-        // Port 80 of an internet address is usually the router's own page.
-        val wanTarget = Target(wan, known.ifEmpty { COMMON_PORTS - 80 }, refusalCounts = false)
-        return when {
-            // Seen from inside, the internet address only leads back to the router.
-            isHome -> listOf(lanTarget)
-            phone.vpn -> listOf(lanTarget, wanTarget)
-            else -> listOf(wanTarget, lanTarget)
-        }.filter { it.host.isNotBlank() }
-    }
-
-    private object NetworkProbes : Probes {
-        override suspend fun systemAnswers(host: String, ports: List<Int>, refusalCounts: Boolean): Boolean =
-            anyTcpAnswers(host, ports, refusalCounts)
-
-        override suspend fun udpAnswers(host: String, port: Int): Boolean = isUdpReachable(host, port, 800)
-
-        override suspend fun pingAnswers(host: String): Boolean = withContext(Dispatchers.IO) {
-            runCatching { InetAddress.getByName(host).isReachable(PING_TIMEOUT_MS) }.getOrDefault(false)
-        }
-    }
-
-    private const val PING_TIMEOUT_MS = 800
 
     internal fun readSshBanner(host: String, port: Int, timeoutMs: Int): Boolean {
         if (host.isBlank() || isBroadcastAddress(host)) return false
@@ -380,24 +315,24 @@ object DeviceStatusChecker {
 
     internal fun isSshBanner(line: String): Boolean = line.trimStart().startsWith("SSH-")
 
-    /** Returns on the first answer, so a running computer shows up without waiting for closed ports. */
-    internal suspend fun anyTcpAnswers(host: String, ports: List<Int>, refusalCounts: Boolean): Boolean = coroutineScope {
-        val answers = Channel<Boolean>(ports.size)
-        val checks = ports.map { port ->
-            launch { answers.send(isTcpOpen(host, port, TCP_TIMEOUT_MS, refusalCounts)) }
-        }
-        var answered = false
+    /** Returns on the first accepted connection, so a running computer shows up without waiting for the rest. */
+    internal suspend fun askPorts(host: String, ports: List<Int>, timeoutMs: Int): PortAnswers = coroutineScope {
+        val answers = Channel<Pair<Int, TcpAnswer>>(ports.size)
+        val checks = ports.map { port -> launch { answers.send(port to askTcp(host, port, timeoutMs)) } }
+        var result = PortAnswers()
         for (check in checks) {
-            if (answers.receive()) {
-                answered = true
+            val (port, answer) = answers.receive()
+            if (answer == TcpAnswer.REFUSED) result = result.copy(refused = port)
+            if (answer == TcpAnswer.ACCEPTED) {
+                result = result.copy(accepted = port)
                 break
             }
         }
         checks.forEach { it.cancel() }
-        answered
+        result
     }
 
-    private const val TCP_TIMEOUT_MS = 700
+    internal enum class TcpAnswer { ACCEPTED, REFUSED, SILENT }
 
     /**
      * UDP has no handshake. A reply, or the "port closed" notice a running computer sends back, proves
@@ -441,13 +376,11 @@ object DeviceStatusChecker {
     private fun isRefusal(error: Exception): Boolean =
         error is ConnectException && error.message.orEmpty().contains("refused", ignoreCase = true)
 
-    internal suspend fun isTcpOpen(
-        host: String,
-        port: Int,
-        timeoutMs: Int,
-        refusalCounts: Boolean = false
-    ): Boolean {
-        if (host.isBlank() || isBroadcastAddress(host) || port !in 1..65535) return false
+    internal suspend fun isTcpOpen(host: String, port: Int, timeoutMs: Int): Boolean =
+        askTcp(host, port, timeoutMs) == TcpAnswer.ACCEPTED
+
+    internal suspend fun askTcp(host: String, port: Int, timeoutMs: Int): TcpAnswer {
+        if (host.isBlank() || isBroadcastAddress(host) || port !in 1..65535) return TcpAnswer.SILENT
         return withContext(Dispatchers.IO) {
             val socket = Socket()
             val closeOnCancel = coroutineContext.job.invokeOnCompletion { error ->
@@ -455,29 +388,16 @@ object DeviceStatusChecker {
             }
             try {
                 socket.connect(InetSocketAddress(host, port), timeoutMs.coerceAtLeast(1))
-                true
+                TcpAnswer.ACCEPTED
             } catch (e: Exception) {
                 ensureActive()
                 if (e is CancellationException) throw e
-                refusalCounts && isRefusal(e)
+                if (isRefusal(e)) TcpAnswer.REFUSED else TcpAnswer.SILENT
             } finally {
                 closeOnCancel.dispose()
                 runCatching { socket.close() }
             }
         }
-    }
-
-    private fun isPrivateIp(ip: String): Boolean {
-        val clean = ip.trim()
-        if (clean.startsWith("192.168.") || clean.startsWith("10.") || clean.startsWith("127.")) return true
-        if (clean.startsWith("172.")) {
-            val parts = clean.split(".")
-            if (parts.size >= 2) {
-                val secondOctet = parts[1].toIntOrNull() ?: 0
-                if (secondOctet in 16..31) return true
-            }
-        }
-        return false
     }
 
     private fun isBroadcastAddress(ip: String): Boolean {

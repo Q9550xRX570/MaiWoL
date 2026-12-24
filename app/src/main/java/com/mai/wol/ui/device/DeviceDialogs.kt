@@ -33,6 +33,7 @@ import com.mai.wol.network.SshKeyInfo
 import com.mai.wol.network.SshKeyText
 import com.mai.wol.network.StatusProtocol
 import com.mai.wol.network.StatusProtocols
+import com.mai.wol.network.StatusReason
 import com.mai.wol.network.StatusResult
 import com.mai.wol.ui.common.fillsPassword
 import com.mai.wol.ui.common.fillsUsername
@@ -354,6 +355,11 @@ fun AddOrEditDeviceDialog(
                 checkResult?.let { result ->
                     if (!isChecking) {
                         DeviceStatusBadge(result = result, onRefresh = {})
+                        Text(
+                            text = stringResource(statusReasonText(result.reason), result.detail),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -878,4 +884,21 @@ private fun protocolReasonText(reason: ProtocolReason): Int = when (reason) {
     ProtocolReason.PORT -> R.string.protocol_reason_port
     ProtocolReason.WEBHOOK -> R.string.protocol_reason_webhook
     ProtocolReason.INTERNET_ONLY -> R.string.protocol_reason_internet
+}
+
+private fun statusReasonText(reason: StatusReason): Int = when (reason) {
+    StatusReason.SSH_IDENTITY -> R.string.reason_ssh_identity
+    StatusReason.SSH_ANSWER -> R.string.reason_ssh_answer
+    StatusReason.PORT_ACCEPTED -> R.string.reason_port_accepted
+    StatusReason.PORT_REFUSED -> R.string.reason_port_refused
+    StatusReason.UDP_ANSWER -> R.string.reason_udp_answer
+    StatusReason.PING_ONLY -> R.string.reason_ping_only
+    StatusReason.SSH_MISSING -> R.string.reason_ssh_missing
+    StatusReason.OTHER_COMPUTER -> R.string.reason_other_computer
+    StatusReason.INTERCEPTED -> R.string.reason_intercepted
+    StatusReason.OWN_ADDRESS -> R.string.reason_own_address
+    StatusReason.ONLY_AT_HOME -> R.string.reason_only_at_home
+    StatusReason.NO_ADDRESS -> R.string.reason_no_address
+    StatusReason.SILENT -> R.string.reason_silent
+    StatusReason.NOT_CHECKED -> R.string.status_checking
 }

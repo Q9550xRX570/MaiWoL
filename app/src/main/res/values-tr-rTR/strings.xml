@@ -385,4 +385,19 @@
     <string name="paste_from_clipboard">Panodan Yapıştır</string>
     <string name="ssh_key_use">Anahtarı Kullan</string>
     <string name="ssh_key_is_public">Bu, açık (public) anahtar. Burada özel (private) anahtar gerekir; -----BEGIN ile başlar.</string>
+
+    <!-- Why a status was chosen -->
+    <string name="reason_ssh_identity">%1$s: SSH, bu bilgisayarın kayıtlı kimliğiyle cevap verdi.</string>
+    <string name="reason_ssh_answer">%1$s: bir SSH sunucusu cevap verdi. Kimliği henüz kayıtlı değil; SSH girişini bir kez test edip kaydet.</string>
+    <string name="reason_port_accepted">%1$s bağlantıyı kabul etti.</string>
+    <string name="reason_port_refused">%1$s bağlantıyı reddetti. Bunu yalnızca çalışan bir sistem yapar.</string>
+    <string name="reason_udp_answer">%1$s UDP üzerinden cevap verdi.</string>
+    <string name="reason_ping_only">%1$s yalnızca ping\'e cevap veriyor, sistem cevap vermiyor.</string>
+    <string name="reason_ssh_missing">%1$s: orada bir cihaz var ama SSH cevap vermiyor. Bu adres başka bir cihaza geçmiş olabilir.</string>
+    <string name="reason_other_computer">%1$s farklı bir SSH kimliğiyle cevap veriyor, yani bu bilgisayar değil.</string>
+    <string name="reason_intercepted">%1$s: bilgisayarın yerine bir VPN uygulaması veya operatör cevap veriyor.</string>
+    <string name="reason_own_address">Yerel IP bu telefonun kendi adresi. Düzelt.</string>
+    <string name="reason_only_at_home">Yerel IP\'ye mobil veriyle ulaşılamaz. İnternet adresi ekle veya VPN kullan.</string>
+    <string name="reason_no_address">Kontrol edilecek adres yok. Yerel IP veya internet adresi yaz.</string>
+    <string name="reason_silent">%1$s cevap vermedi.</string>
 </resources>
