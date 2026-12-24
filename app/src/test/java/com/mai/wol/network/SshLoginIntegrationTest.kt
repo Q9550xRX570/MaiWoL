@@ -31,6 +31,7 @@ class SshLoginIntegrationTest {
         private const val USER = "erdem"
         private const val PASSWORD = "doğru-şifre"
         private const val HANGING_COMMAND = "shutdown /s /f /t 0"
+        private const val DENIED_COMMAND = "systemctl poweroff --denied"
         private val executedCommands = CopyOnWriteArrayList<String>()
         private lateinit var server: SshServer
         private val hostKeyFile = Files.createTempFile("maiwol-host", ".ser").also { Files.delete(it) }
@@ -80,11 +81,12 @@ class SshLoginIntegrationTest {
 
     private class RecordingCommand(private val command: String) : Command {
         private var out: OutputStream? = null
+        private var err: OutputStream? = null
         private var exitCallback: ExitCallback? = null
 
         override fun setInputStream(input: InputStream) {}
         override fun setOutputStream(out: OutputStream) { this.out = out }
-        override fun setErrorStream(err: OutputStream) {}
+        override fun setErrorStream(err: OutputStream) { this.err = err }
         override fun setExitCallback(callback: ExitCallback) { exitCallback = callback }
         override fun destroy(channel: ChannelSession) {}
 
@@ -92,6 +94,11 @@ class SshLoginIntegrationTest {
             executedCommands.add(command)
             if (command == HANGING_COMMAND) return
             thread {
+                if (command == DENIED_COMMAND) {
+                    err?.apply { write("Access denied\n".toByteArray()); flush() }
+                    exitCallback?.onExit(1)
+                    return@thread
+                }
                 out?.apply { write("ok\n".toByteArray()); flush() }
                 exitCallback?.onExit(0)
             }
@@ -177,6 +184,71 @@ class SshLoginIntegrationTest {
 
         assertTrue(result.isSuccess)
         assertEquals(listOf(HANGING_COMMAND), executedCommands.toList())
+    }
+
+    @Test
+    fun commandThatFailsIsReportedAsFailure() = runBlocking {
+        val result = ShutdownManager.executeShutdown(device().copy(shutdownCommand = DENIED_COMMAND))
+
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message, message.contains("çıkış kodu 1") && message.contains("Access denied"))
+        assertEquals(listOf(DENIED_COMMAND), executedCommands.toList())
+    }
+
+    @Test
+    fun firstSignInLearnsTheServerKeyAndLaterSignInsAcceptIt() = runBlocking {
+        val learned = mutableListOf<String>()
+        ShutdownManager.testSshConnection(device()) { learned.add(it) }.getOrThrow()
+        val key = learned.single()
+
+        val again = ShutdownManager.testSshConnection(device().copy(sshHostKey = key)) { learned.add(it) }
+
+        assertTrue(again.isSuccess)
+        assertEquals(1, learned.size)
+        assertTrue(ShutdownManager.hostKeyFingerprint(key).startsWith("SHA256:"))
+    }
+
+    @Test
+    fun serverKeyIsNotLearnedWhenSignInFails() = runBlocking {
+        val learned = mutableListOf<String>()
+        ShutdownManager.testSshConnection(device(password = "yanlış")) { learned.add(it) }
+
+        assertTrue(learned.isEmpty())
+    }
+
+    @Test
+    fun differentServerIsRefusedBeforeThePasswordIsSent() = runBlocking {
+        var savedKey = ""
+        ShutdownManager.testSshConnection(device()) { savedKey = it }.getOrThrow()
+
+        val passwords = CopyOnWriteArrayList<String>()
+        val otherKeyFile = Files.createTempFile("maiwol-other", ".ser").also { Files.delete(it) }
+        val otherServer = SshServer.setUpDefaultServer().apply {
+            host = "127.0.0.1"
+            port = 0
+            keyPairProvider = SimpleGeneratorHostKeyProvider(otherKeyFile)
+            setPasswordAuthenticator { _, password, _ -> passwords.add(password); true }
+            start()
+        }
+        try {
+            val result = ShutdownManager.testSshConnection(
+                device().copy(shutdownPort = otherServer.port, sshHostKey = savedKey)
+            )
+
+            val message = result.exceptionOrNull()?.message.orEmpty()
+            assertTrue(message, message.contains("Sunucu kimliği değişmiş"))
+            assertTrue(passwords.isEmpty())
+        } finally {
+            otherServer.stop(true)
+            Files.deleteIfExists(otherKeyFile)
+        }
+    }
+
+    @Test
+    fun unreadableSavedKeyIsRefused() = runBlocking {
+        val result = ShutdownManager.testSshConnection(device().copy(sshHostKey = "bozuk"))
+
+        assertTrue(result.exceptionOrNull()!!.message!!.contains("Sunucu kimliği değişmiş"))
     }
 
     @Test

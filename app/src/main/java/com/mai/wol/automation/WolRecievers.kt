@@ -38,6 +38,19 @@ class WolAlarmReceiver : BroadcastReceiver() {
 
                 withTimeoutOrNull(9000L) {
                     val db = AppDatabase.getDatabase(context)
+
+                    // Sonraki alarm paketten önce kurulur: DNS takılıp süre dolsa da haftalık alarm devam eder.
+                    if (scheduleId != -1L) {
+                        val schedule = db.scheduleDao().getScheduleById(scheduleId)
+                        if (schedule != null) {
+                            if (schedule.isOneTime) {
+                                db.scheduleDao().updateSchedule(schedule.copy(isEnabled = false))
+                            } else if (schedule.isEnabled) {
+                                AlarmScheduler.scheduleAlarm(context, schedule)
+                            }
+                        }
+                    }
+
                     val device = db.deviceDao().getDeviceById(deviceId)
                     if (device != null) {
                         val prefs = context.getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
@@ -53,17 +66,6 @@ class WolAlarmReceiver : BroadcastReceiver() {
                         )
 
                         showNotification(context, device.name)
-
-                        if (scheduleId != -1L) {
-                            val schedule = db.scheduleDao().getScheduleById(scheduleId)
-                            if (schedule != null) {
-                                if (schedule.isOneTime) {
-                                    db.scheduleDao().updateSchedule(schedule.copy(isEnabled = false))
-                                } else if (schedule.isEnabled) {
-                                    AlarmScheduler.scheduleAlarm(context, schedule)
-                                }
-                            }
-                        }
                     }
                 }
             } catch (e: Exception) {

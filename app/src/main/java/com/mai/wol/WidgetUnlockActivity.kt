@@ -70,9 +70,10 @@ class WidgetUnlockActivity : ComponentActivity() {
 
         val prefs = getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
         val isAppLockEnabled = prefs.getBoolean("app_lock_enabled", false)
-        val isWidgetLockEnabled = prefs.getBoolean("widget_lock_enabled", false)
 
-        if (!isAppLockEnabled || !isWidgetLockEnabled) {
+        // Widget, kısayol ve Hızlı Ayarlar butonu bu ekranı yalnızca kendi kilitleri açıkken başlatır.
+        // Tek bir kilit ayarına bakmak diğerlerinin PIN'siz geçmesine yol açar.
+        if (!isAppLockEnabled) {
             wakeDeviceAndFinish(targetDeviceId)
             return
         }

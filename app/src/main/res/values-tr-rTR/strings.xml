@@ -262,6 +262,8 @@
     <string name="ssh_test">SSH Girişini Test Et</string>
     <string name="ssh_test_ok">SSH girişi çalışıyor (%1$s)</string>
     <string name="ssh_test_fail">SSH başarısız: %1$s</string>
+    <string name="ssh_host_key_saved">Kayıtlı sunucu kimliği: %1$s</string>
+    <string name="ssh_host_key_forget">Kayıtlı kimliği unut</string>
     <string name="ssh_continue_hint">Bu bilgisayarı uzaktan da kapatmak ister misiniz? Aşağıdan SSH seçin.</string>
     <string name="ssh_continue">SSH ile Devam Et</string>
 </resources>

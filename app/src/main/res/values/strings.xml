@@ -262,6 +262,8 @@
     <string name="ssh_test">Test SSH Sign-in</string>
     <string name="ssh_test_ok">SSH sign-in works (%1$s)</string>
     <string name="ssh_test_fail">SSH failed: %1$s</string>
+    <string name="ssh_host_key_saved">Saved server identity: %1$s</string>
+    <string name="ssh_host_key_forget">Forget saved identity</string>
     <string name="ssh_continue_hint">Want to shut this computer down remotely too? Choose SSH below.</string>
     <string name="ssh_continue">Continue with SSH</string>
 </resources>

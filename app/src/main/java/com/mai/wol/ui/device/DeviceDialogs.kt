@@ -71,6 +71,7 @@ fun AddOrEditDeviceDialog(
     var sshAuthType by remember { mutableStateOf(deviceToEdit?.sshAuthType ?: "PASSWORD") }
     var sshPrivateKey by remember { mutableStateOf(deviceToEdit?.sshPrivateKey ?: "") }
     var sshKeyPassphrase by remember { mutableStateOf(deviceToEdit?.sshKeyPassphrase ?: "") }
+    var sshHostKey by remember { mutableStateOf(deviceToEdit?.sshHostKey ?: "") }
     var sshKeyInfo by remember { mutableStateOf<SshKeyInfo?>(null) }
     var sshKeyError by remember { mutableStateOf<String?>(null) }
 
@@ -142,7 +143,8 @@ fun AddOrEditDeviceDialog(
             shutdownHttpUrl = shutdownHttpUrl.trim(),
             sshAuthType = sshAuthType,
             sshPrivateKey = sshPrivateKey,
-            sshKeyPassphrase = sshKeyPassphrase
+            sshKeyPassphrase = sshKeyPassphrase,
+            sshHostKey = sshHostKey
         )
     }
 
@@ -459,12 +461,32 @@ fun AddOrEditDeviceDialog(
                         )
                     }
 
+                    if (sshHostKey.isNotBlank()) {
+                        val fingerprint = remember(sshHostKey) { ShutdownManager.hostKeyFingerprint(sshHostKey) }
+                        Text(
+                            text = stringResource(R.string.ssh_host_key_saved, fingerprint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = {
+                                sshHostKey = ""
+                                sshTestMessage = null
+                            },
+                            enabled = !isTestingSsh
+                        ) {
+                            Text(stringResource(R.string.ssh_host_key_forget))
+                        }
+                    }
+
                     OutlinedButton(
                         onClick = {
                             isTestingSsh = true
                             sshTestMessage = null
                             scope.launch {
-                                val result = ShutdownManager.testSshConnection(buildDevice())
+                                var learnedHostKey: String? = null
+                                val result = ShutdownManager.testSshConnection(buildDevice()) { learnedHostKey = it }
+                                learnedHostKey?.let { sshHostKey = it }
                                 sshTestOk = result.isSuccess
                                 sshTestMessage = result.fold(
                                     onSuccess = { host -> context.getString(R.string.ssh_test_ok, host) },
