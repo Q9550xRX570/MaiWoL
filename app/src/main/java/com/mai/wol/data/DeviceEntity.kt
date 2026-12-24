@@ -34,5 +34,7 @@ data class DeviceEntity(
     // Dışarıdayken paketi evden gönderecek kayıtlı cihazın id'si. 0 ise kullanılmaz.
     val relayDeviceId: Long = 0,
     // Boşsa hazır betik çalışır. {mac} yerine MAC adresi yazılır.
-    val relayCommand: String = ""
+    val relayCommand: String = "",
+    // Uyku, yeniden başlatma gibi ek SSH komutları. Biçimi DeviceCommand belirler.
+    val extraCommands: String = ""
 )

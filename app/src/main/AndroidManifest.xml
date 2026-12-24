@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 
     <application
         android:allowBackup="true"
@@ -112,6 +113,12 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Uyandırılan Bilgisayarın Açılmasını Bekleyen Kısa Servis -->
+        <service
+            android:name=".automation.WakeWatchService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <!-- Shizuku Sağlayıcısı -->
         <provider

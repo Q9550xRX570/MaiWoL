@@ -45,7 +45,7 @@ class DatabaseMigrationTest {
     @Test
     fun upgradeFromVersion6KeepsDevicesAndSchedules() = runBlocking {
         val database = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11)
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
             .build()
 
         val devices = database.deviceDao().getAllDevices().first()
@@ -64,6 +64,7 @@ class DatabaseMigrationTest {
         assertEquals("TCP", device.statusProtocol)
         assertEquals(0L, device.relayDeviceId)
         assertEquals("", device.relayCommand)
+        assertEquals("", device.extraCommands)
         assertEquals(0, device.tcpPort)
         assertEquals(1, schedules.size)
         assertEquals(1L, schedules.single().deviceId)

@@ -8,9 +8,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mai.wol.automation.AlarmScheduler
 import com.mai.wol.automation.ShortcutHelper
+import com.mai.wol.automation.WakeWatchService
 import com.mai.wol.automation.WolTileService
 import com.mai.wol.data.BackupData
 import com.mai.wol.data.BackupManager
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceDao
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.data.ScheduleDao
@@ -112,6 +114,14 @@ class MainViewModel(
 
     private val _totalPacketsSent = MutableStateFlow(sharedPreferences.getInt("total_packets_sent", 0))
     val totalPacketsSent: StateFlow<Int> = _totalPacketsSent.asStateFlow()
+
+    private val _notifyWhenOn = MutableStateFlow(sharedPreferences.getBoolean(WakeWatchService.PREF_ENABLED, false))
+    val notifyWhenOn: StateFlow<Boolean> = _notifyWhenOn.asStateFlow()
+
+    fun setNotifyWhenOn(enabled: Boolean) {
+        _notifyWhenOn.value = enabled
+        sharedPreferences.edit().putBoolean(WakeWatchService.PREF_ENABLED, enabled).apply()
+    }
 
     private val _isShizukuEnabled = MutableStateFlow(sharedPreferences.getBoolean("use_shizuku", false))
     val isShizukuEnabled: StateFlow<Boolean> = _isShizukuEnabled.asStateFlow()
@@ -410,6 +420,15 @@ class MainViewModel(
                 onSuccess = { msg -> onResult(true, msg) },
                 onFailure = { err -> onResult(false, err.localizedMessage ?: err.message) }
             )
+        }
+    }
+
+    fun runCommand(device: DeviceEntity, command: DeviceCommand, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            val result = ShutdownManager.executeCommand(device, command.command) { hostKey ->
+                viewModelScope.launch { deviceDao.saveSshHostKeyIfMissing(device.id, hostKey) }
+            }
+            onResult(result.isSuccess, result.exceptionOrNull()?.message)
         }
     }
 

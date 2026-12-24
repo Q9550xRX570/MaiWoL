@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.DeviceStatusChecker
 import com.mai.wol.network.NetworkScanner
@@ -65,6 +66,9 @@ fun AddOrEditDeviceDialog(
     var relayCommand by remember { mutableStateOf(deviceToEdit?.relayCommand ?: "") }
     var isTestingRelay by remember { mutableStateOf(false) }
     var relayTest by remember { mutableStateOf<Result<Unit>?>(null) }
+    val extraCommands = remember {
+        DeviceCommand.decode(deviceToEdit?.extraCommands.orEmpty()).toMutableStateList()
+    }
     var secureOn by remember { mutableStateOf(deviceToEdit?.secureOnPassword ?: "") }
     var groupName by remember { mutableStateOf(deviceToEdit?.groupName ?: defaultGroup) }
 
@@ -154,7 +158,8 @@ fun AddOrEditDeviceDialog(
             sshHostKey = sshHostKey,
             statusProtocol = statusProtocol,
             relayDeviceId = relayDeviceId,
-            relayCommand = relayCommand.trim()
+            relayCommand = relayCommand.trim(),
+            extraCommands = DeviceCommand.encode(extraCommands)
         )
     }
 
@@ -559,6 +564,8 @@ fun AddOrEditDeviceDialog(
                             label = { Text(stringResource(R.string.preset_linux), style = MaterialTheme.typography.labelSmall) }
                         )
                     }
+
+                    ExtraCommandsEditor(extraCommands)
 
                     if (sshHostKey.isNotBlank()) {
                         val fingerprint = remember(sshHostKey) { ShutdownManager.hostKeyFingerprint(sshHostKey) }

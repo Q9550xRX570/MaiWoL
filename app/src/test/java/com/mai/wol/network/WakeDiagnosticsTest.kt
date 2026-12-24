@@ -68,6 +68,16 @@ class WakeDiagnosticsTest {
     }
 
     @Test
+    fun computerIsWatchedOnlyWhereItCanAnswer() {
+        assertTrue(WakeDiagnostics.canSee(device(), home))
+        assertTrue(WakeDiagnostics.canSee(device(), otherWifi.copy(vpn = true)))
+        assertTrue(WakeDiagnostics.canSee(device(wan = "home.example"), mobile))
+        assertFalse(WakeDiagnostics.canSee(device(), mobile))
+        assertFalse(WakeDiagnostics.canSee(device(localIp = ""), home))
+        assertFalse(WakeDiagnostics.canSee(device(wan = "home.example"), PhoneNetwork(PhoneLink.NONE)))
+    }
+
+    @Test
     fun missingLocalAddressOnWifiIsOnlyAWarning() {
         assertEquals(WakeCheck.LOCAL_IP_MISSING, evaluate(device(localIp = ""), home).last())
         assertEquals(WakeCheck.AWAY_WITHOUT_WAN, evaluate(device(localIp = ""), mobile).last())

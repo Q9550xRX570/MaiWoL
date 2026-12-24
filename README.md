@@ -15,7 +15,8 @@ Wake a computer from your phone. The magic packet goes from your phone to your n
 - Away from home, send the packet from a Raspberry Pi, NAS, or router that is always on. The app signs in to it over SSH, so no wake port has to be open.
 - See whether it answered, and why the card says so.
 - Find out why a computer does not wake: checks on the phone, steps for Windows, Linux, and macOS, and a live test.
-- Shut it down over SSH or a webhook, only if you set that up.
+- Shut it down over SSH or a webhook, only if you set that up. Sleep, restart, and your own SSH commands get their own buttons.
+- Get a notification when the computer has started, if you turn it on.
 - Put the wake button on the home screen, in Quick Settings, on a schedule, or behind a Tasker intent.
 
 The app is a normal Android app: Kotlin, Jetpack Compose, Room. Release builds are about 2 MB.

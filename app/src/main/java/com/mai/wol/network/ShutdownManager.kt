@@ -49,6 +49,15 @@ object ShutdownManager {
         }
     }
 
+    /** Runs one of the device's extra commands. */
+    suspend fun executeCommand(
+        device: DeviceEntity,
+        command: String,
+        onHostKeyLearned: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (hasLockedSecret(device)) lockedSecretFailure() else runSsh(device, command, onHostKeyLearned)
+    }
+
     suspend fun testSshConnection(
         device: DeviceEntity,
         onHostKeyLearned: (String) -> Unit = {}

@@ -16,12 +16,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.DeviceStatus
 import com.mai.wol.network.StatusResult
 
 import com.mai.wol.R
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeviceItemCard(
     device: DeviceEntity,
@@ -34,6 +36,7 @@ fun DeviceItemCard(
     onRefreshStatus: () -> Unit,
     onSendWol: () -> Unit,
     onSendShutdown: () -> Unit,
+    onRunCommand: (DeviceCommand) -> Unit,
     onChangeGroupRequest: () -> Unit,
     onEditRequest: () -> Unit,
     onScheduleRequest: () -> Unit,
@@ -42,6 +45,9 @@ fun DeviceItemCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val isShutdownConfigured = device.shutdownType != "NONE"
+    val commands = remember(device.shutdownType, device.extraCommands) {
+        if (device.shutdownType == "SSH") DeviceCommand.decode(device.extraCommands) else emptyList()
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -263,6 +269,20 @@ fun DeviceItemCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(text = stringResource(R.string.wake_up))
+                }
+            }
+
+            if (commands.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    commands.forEach { command ->
+                        AssistChip(
+                            onClick = { onRunCommand(command) },
+                            label = { Text(command.name) }
+                        )
+                    }
                 }
             }
         }

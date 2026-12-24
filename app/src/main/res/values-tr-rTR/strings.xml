@@ -347,4 +347,24 @@
     <string name="check_relay_used">Paket, seçtiğin aracı cihaz üzerinden evden gönderiliyor.</string>
     <string name="step_use_relay">Ya da paketi evin içinden gönder</string>
     <string name="step_use_relay_desc">Evde hep açık bir Raspberry Pi, NAS veya yönlendirici varsa, bu bilgisayarı düzenlerken “Aracı Cihazla Uyandırma” altında onu seç. Telefon ona Tailscale gibi bir VPN ile ulaşıyorsa gerçek IP olmadan da çalışır.</string>
+
+    <!-- Extra commands and wake notification -->
+    <string name="extra_commands">Ek Komutlar</string>
+    <string name="extra_commands_desc">Her biri kartta bir düğme olur ve aynı SSH girişiyle çalışır.</string>
+    <string name="command_name">Düğme Adı</string>
+    <string name="command_text">Komut</string>
+    <string name="command_sleep">Uyku</string>
+    <string name="command_restart">Yeniden Başlat</string>
+    <string name="command_own">Özel komut</string>
+    <string name="command_confirm">%1$s üzerinde çalıştırılsın mı?\n\n%2$s</string>
+    <string name="command_run">Çalıştır</string>
+    <string name="command_sent">“%1$s” komutu %2$s cihazına gönderildi</string>
+    <string name="command_failed">“%1$s” başarısız: %2$s</string>
+    <string name="wake_watch_title">Açılınca Haber Ver</string>
+    <string name="wake_watch_desc">Uyandırdıktan sonra bilgisayarın cevap vermesini bekler ve bildirim gönderir. Widget, Hızlı Ayarlar ve alarmlarda da çalışır.</string>
+    <string name="wake_watch_waiting">Bilgisayar bekleniyor</string>
+    <string name="wake_watch_on">Açıldı. %1$d saniye sonra cevap verdi.</string>
+    <string name="wake_watch_already_on">Zaten açıktı.</string>
+    <string name="wake_watch_no_answer">İki buçuk dakikada cevap gelmedi. Kartın menüsünden “Neden uyanmıyor?” ekranını aç.</string>
+    <string name="notification_permission_needed">Önce telefon ayarlarından MaiWoL bildirimlerine izin ver.</string>
 </resources>

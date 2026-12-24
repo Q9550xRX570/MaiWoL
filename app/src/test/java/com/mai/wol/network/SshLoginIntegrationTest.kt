@@ -196,6 +196,15 @@ class SshLoginIntegrationTest {
     }
 
     @Test
+    fun extraCommandRunsInsteadOfTheShutdownCommand() = runBlocking {
+        val result = ShutdownManager.executeCommand(device(), "systemctl suspend")
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("systemctl suspend"), executedCommands.toList())
+        assertTrue(ShutdownManager.executeCommand(device(), DENIED_COMMAND).isFailure)
+    }
+
+    @Test
     fun firstSignInLearnsTheServerKeyAndLaterSignInsAcceptIt() = runBlocking {
         val learned = mutableListOf<String>()
         ShutdownManager.testSshConnection(device()) { learned.add(it) }.getOrThrow()

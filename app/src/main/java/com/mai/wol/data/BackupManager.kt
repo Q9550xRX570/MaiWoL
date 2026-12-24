@@ -71,6 +71,7 @@ object BackupManager {
             dObj.put("statusProtocol", dev.statusProtocol)
             dObj.put("relayDeviceId", dev.relayDeviceId)
             dObj.put("relayCommand", dev.relayCommand)
+            dObj.put("extraCommands", dev.extraCommands)
             devArray.put(dObj)
         }
         plainRoot.put("devices", devArray)
@@ -207,7 +208,8 @@ object BackupManager {
                     sshHostKey = dObj.optString("sshHostKey", ""),
                     statusProtocol = dObj.optString("statusProtocol", "TCP"),
                     relayDeviceId = dObj.optLong("relayDeviceId", 0L),
-                    relayCommand = dObj.optString("relayCommand", "")
+                    relayCommand = dObj.optString("relayCommand", ""),
+                    extraCommands = dObj.optString("extraCommands", "")
                 )
                 devicesList.add(dev)
             }

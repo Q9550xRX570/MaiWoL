@@ -347,4 +347,24 @@
     <string name="check_relay_used">The packet is sent from home, through the relay device you chose.</string>
     <string name="step_use_relay">Or send the packet from inside your home</string>
     <string name="step_use_relay_desc">If you have a Raspberry Pi, NAS, or router that is always on, choose it under “Wake Through Another Device” when you edit this computer. It works without a public address too, if the phone reaches it through a VPN such as Tailscale.</string>
+
+    <!-- Extra commands and wake notification -->
+    <string name="extra_commands">Extra Commands</string>
+    <string name="extra_commands_desc">Each one becomes a button on the card and runs over the same SSH sign-in.</string>
+    <string name="command_name">Button Name</string>
+    <string name="command_text">Command</string>
+    <string name="command_sleep">Sleep</string>
+    <string name="command_restart">Restart</string>
+    <string name="command_own">Own command</string>
+    <string name="command_confirm">Run this on %1$s?\n\n%2$s</string>
+    <string name="command_run">Run</string>
+    <string name="command_sent">“%1$s” was sent to %2$s</string>
+    <string name="command_failed">“%1$s” failed: %2$s</string>
+    <string name="wake_watch_title">Tell Me When It Is On</string>
+    <string name="wake_watch_desc">After a wake, wait for the computer to answer and send a notification. Works from widgets, the tile, and alarms too.</string>
+    <string name="wake_watch_waiting">Waiting for the computer</string>
+    <string name="wake_watch_on">It is on. It answered after %1$d seconds.</string>
+    <string name="wake_watch_already_on">It was already on.</string>
+    <string name="wake_watch_no_answer">No answer after two and a half minutes. Open “Why won\'t it wake?” from the card menu.</string>
+    <string name="notification_permission_needed">Allow notifications for MaiWoL in the phone settings first.</string>
 </resources>

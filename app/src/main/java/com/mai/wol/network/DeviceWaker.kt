@@ -1,6 +1,7 @@
 package com.mai.wol.network
 
 import android.content.Context
+import com.mai.wol.automation.WakeWatchService
 import com.mai.wol.data.AppDatabase
 import com.mai.wol.data.DeviceDao
 import com.mai.wol.data.DeviceEntity
@@ -16,7 +17,19 @@ object DeviceWaker {
     const val TIMEOUT_MS = 30_000L
     const val WAKE_LOCK_MS = 35_000L
 
-    suspend fun wake(context: Context, device: DeviceEntity, packetCount: Int): Result<Unit> {
+    /** [watch] false: the caller waits for the computer itself, so no notification is needed. */
+    suspend fun wake(
+        context: Context,
+        device: DeviceEntity,
+        packetCount: Int,
+        watch: Boolean = true
+    ): Result<Unit> {
+        val result = send(context, device, packetCount)
+        if (watch && result.isSuccess) WakeWatchService.start(context, device)
+        return result
+    }
+
+    private suspend fun send(context: Context, device: DeviceEntity, packetCount: Int): Result<Unit> {
         if (device.relayDeviceId == 0L || WakeDiagnostics.isPhoneOnSameNetwork(context, device)) {
             return sendDirect(device, packetCount)
         }

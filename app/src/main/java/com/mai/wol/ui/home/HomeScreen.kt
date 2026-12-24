@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.StatusResult
 import kotlinx.coroutines.delay
@@ -125,6 +126,7 @@ fun HomeScreen(
     var groupToManage by remember { mutableStateOf<String?>(null) }
     var deviceToChangeGroup by remember { mutableStateOf<DeviceEntity?>(null) }
     var deviceToShutdown by remember { mutableStateOf<DeviceEntity?>(null) }
+    var commandToRun by remember { mutableStateOf<Pair<DeviceEntity, DeviceCommand>?>(null) }
 
     LaunchedEffect(devices, statusCheckInterval, lifecycleOwner) {
         if (statusCheckInterval > 0) {
@@ -811,6 +813,7 @@ fun HomeScreen(
                                                 onSendShutdown = {
                                                     deviceToShutdown = device
                                                 },
+                                                onRunCommand = { commandToRun = device to it },
                                                 onChangeGroupRequest = { deviceToChangeGroup = device },
                                                 onEditRequest = { deviceToEdit = device },
                                                 onScheduleRequest = { deviceToSchedule = device },
@@ -890,6 +893,37 @@ fun HomeScreen(
                             },
                             dismissButton = {
                                 TextButton(onClick = { deviceToShutdown = null }) {
+                                    Text(stringResource(R.string.cancel))
+                                }
+                            }
+                        )
+                    }
+
+                    commandToRun?.let { (target, command) ->
+                        AlertDialog(
+                            onDismissRequest = { commandToRun = null },
+                            title = { Text(command.name) },
+                            text = { Text(stringResource(R.string.command_confirm, target.name, command.command)) },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        commandToRun = null
+                                        viewModel.runCommand(target, command) { success, error ->
+                                            val text = if (success) {
+                                                context.getString(R.string.command_sent, command.name, target.name)
+                                            } else {
+                                                context.getString(R.string.command_failed, command.name, error ?: "")
+                                            }
+                                            Toast.makeText(context, text, if (success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                                            viewModel.refreshDeviceStatus(context, target)
+                                        }
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.command_run))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { commandToRun = null }) {
                                     Text(stringResource(R.string.cancel))
                                 }
                             }

@@ -73,6 +73,20 @@ object WakeDiagnostics {
     suspend fun isPhoneOnSameNetwork(context: Context, device: DeviceEntity): Boolean =
         withContext(Dispatchers.IO) { isOnSameNetwork(device, readPhoneNetwork(context)) }
 
+    /** False when no saved address could answer from where the phone is now. */
+    suspend fun canPhoneSee(context: Context, device: DeviceEntity): Boolean = withContext(Dispatchers.IO) {
+        canSee(device, readPhoneNetwork(context))
+    }
+
+    internal fun canSee(device: DeviceEntity, phone: PhoneNetwork): Boolean {
+        val hasPublicAddress = device.ipAddress.isNotBlank() && !isPrivate(device.ipAddress)
+        return when {
+            phone.link == PhoneLink.NONE -> false
+            hasPublicAddress || isOnSameNetwork(device, phone) -> true
+            else -> phone.vpn && lanAddress(device).isNotEmpty()
+        }
+    }
+
     suspend fun check(context: Context, device: DeviceEntity): List<WakeCheck> = withContext(Dispatchers.IO) {
         val phone = readPhoneNetwork(context)
         val wan = device.ipAddress.trim()

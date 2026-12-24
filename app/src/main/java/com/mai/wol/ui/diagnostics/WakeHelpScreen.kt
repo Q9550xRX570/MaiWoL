@@ -232,7 +232,7 @@ private fun WakeTestCard(device: DeviceEntity, packetCount: Int) {
                             result = WakeDiagnostics.runWakeTest(
                                 isUp = { DeviceStatusChecker.checkStatus(context, device).status.answered },
                                 send = {
-                                    DeviceWaker.wake(context, device, packetCount)
+                                    DeviceWaker.wake(context, device, packetCount, watch = false)
                                 }
                             )
                             job = null

@@ -1,11 +1,15 @@
 package com.mai.wol.ui.settings
 
+import android.Manifest
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.mai.wol.automation.WolTileService
 
 import com.mai.wol.R
@@ -307,6 +312,9 @@ fun AdvancedFeaturesScreen(
                 }
             }
 
+            // AÇILDI BİLDİRİMİ
+            item { NotifyWhenOnCard(viewModel) }
+
             // 7. SHIZUKU ENTEGRASYONU
             item {
                 Card(
@@ -577,5 +585,55 @@ fun AdvancedFeaturesScreen(
                 isAppLockActive = prefs.getBoolean("app_lock_enabled", false)
             }
         )
+    }
+}
+
+@Composable
+private fun NotifyWhenOnCard(viewModel: MainViewModel) {
+    val context = LocalContext.current
+    val enabled by viewModel.notifyWhenOn.collectAsState()
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.setNotifyWhenOn(granted)
+        if (!granted) {
+            Toast.makeText(context, context.getString(R.string.notification_permission_needed), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun toggle(turnOn: Boolean) {
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (turnOn && needsPermission) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.setNotifyWhenOn(turnOn)
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { toggle(!enabled) },
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.Notifications,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp)
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.wake_watch_title), style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.wake_watch_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(checked = enabled, onCheckedChange = ::toggle)
+        }
     }
 }
