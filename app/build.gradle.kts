@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.mai.wol"
-    compileSdk = 35
+    compileSdk = 36
 
     val appVersionName = "2.2.5"
     val octoberEdition = "16 October Edition"
@@ -17,7 +17,7 @@ android {
         applicationId = "com.mai.wol"
 
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
 
         versionCode = 11
         versionName = appVersionName
