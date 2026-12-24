@@ -13,13 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
@@ -27,17 +21,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import com.mai.wol.data.AppDatabase
 import com.mai.wol.data.BackupData
 import com.mai.wol.data.BackupManager
+import com.mai.wol.ui.backup.BackupPasswordDialog
 import com.mai.wol.ui.home.HomeScreen
 import com.mai.wol.ui.lock.AppLockScreen
 import com.mai.wol.ui.theme.MaiWoLTheme
+import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
 import java.util.Locale
 
@@ -103,6 +96,10 @@ class MainActivity : ComponentActivity() {
         }
         applyWindowTheme(isDark)
 
+        lifecycleScope.launch {
+            runCatching { AppDatabase.getDatabase(applicationContext).deviceDao().encryptStoredSecrets() }
+        }
+
         handleIncomingIntent(intent)
 
         enableEdgeToEdge()
@@ -141,55 +138,13 @@ class MainActivity : ComponentActivity() {
                     )
 
                     encryptedJson?.let { rawJson ->
-                        var pinInput by remember { mutableStateOf("") }
-                        var isPinError by remember { mutableStateOf(false) }
-
-                        AlertDialog(
-                            onDismissRequest = { pendingEncryptedRawJson.value = null },
-                            title = { Text(stringResource(R.string.enter_backup_pin)) },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(stringResource(R.string.enter_backup_pin_desc), style = MaterialTheme.typography.bodyMedium)
-                                    OutlinedTextField(
-                                        value = pinInput,
-                                        onValueChange = {
-                                            if (it.length <= 8 && it.all { c -> c.isDigit() }) {
-                                                pinInput = it
-                                                isPinError = false
-                                            }
-                                        },
-                                        label = { Text("PIN") },
-                                        singleLine = true,
-                                        visualTransformation = PasswordVisualTransformation(),
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                        isError = isPinError,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    if (isPinError) {
-                                        Text(stringResource(R.string.decrypt_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
+                        BackupPasswordDialog(
+                            rawJson = rawJson,
+                            onDecrypted = { backup ->
+                                pendingEncryptedRawJson.value = null
+                                pendingImportData.value = backup
                             },
-                            confirmButton = {
-                                TextButton(
-                                    onClick = {
-                                        val decrypted = BackupManager.decryptBackupJson(rawJson, pinInput)
-                                        if (decrypted != null && decrypted.devices.isNotEmpty()) {
-                                            pendingEncryptedRawJson.value = null
-                                            pendingImportData.value = decrypted
-                                        } else {
-                                            isPinError = true
-                                        }
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.ok))
-                                }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { pendingEncryptedRawJson.value = null }) {
-                                    Text(stringResource(R.string.cancel))
-                                }
-                            }
+                            onDismiss = { pendingEncryptedRawJson.value = null }
                         )
                     }
 

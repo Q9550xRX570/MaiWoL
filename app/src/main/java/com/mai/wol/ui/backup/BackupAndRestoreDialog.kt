@@ -33,7 +33,7 @@ fun BackupAndRestoreDialog(
     var pendingEncryptedRawJson by remember { mutableStateOf<String?>(null) }
 
     var showExportOptionsDialog by remember { mutableStateOf(false) }
-    var exportPin by remember { mutableStateOf<String?>(null) }
+    var exportPassword by remember { mutableStateOf<String?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -42,15 +42,15 @@ fun BackupAndRestoreDialog(
             viewModel.exportBackup(
                 context = context,
                 uri = uri,
-                pin = exportPin,
+                password = exportPassword,
                 onSuccess = {
                     Toast.makeText(context, context.getString(R.string.backup_success), Toast.LENGTH_SHORT).show()
-                    exportPin = null
+                    exportPassword = null
                     onDismiss()
                 },
                 onError = { err ->
                     Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                    exportPin = null
+                    exportPassword = null
                 }
             )
         }
@@ -125,11 +125,10 @@ fun BackupAndRestoreDialog(
     )
 
     if (showExportOptionsDialog) {
-        var isEncryptedOption by remember { mutableStateOf(false) }
-        var selectedPinLength by remember { mutableIntStateOf(4) }
-        var pinInput by remember { mutableStateOf("") }
-        var pinConfirm by remember { mutableStateOf("") }
-        var pinError by remember { mutableStateOf<String?>(null) }
+        var isEncryptedOption by remember { mutableStateOf(true) }
+        var passwordInput by remember { mutableStateOf("") }
+        var passwordConfirm by remember { mutableStateOf("") }
+        var passwordError by remember { mutableStateOf<String?>(null) }
 
         AlertDialog(
             onDismissRequest = { showExportOptionsDialog = false },
@@ -156,51 +155,41 @@ fun BackupAndRestoreDialog(
 
                     if (isEncryptedOption) {
                         HorizontalDivider()
-                        Text(stringResource(R.string.pin_length), style = MaterialTheme.typography.titleSmall)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            listOf(2, 4, 6, 8).forEach { len ->
-                                FilterChip(
-                                    selected = selectedPinLength == len,
-                                    onClick = {
-                                        selectedPinLength = len
-                                        pinInput = ""
-                                        pinConfirm = ""
-                                    },
-                                    label = { Text("$len ${stringResource(R.string.digits)}") },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
+                        Text(
+                            stringResource(R.string.backup_password_hint, BackupManager.MIN_PASSWORD_LENGTH),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
                         OutlinedTextField(
-                            value = pinInput,
-                            onValueChange = { if (it.length <= selectedPinLength && it.all { c -> c.isDigit() }) pinInput = it },
-                            label = { Text(stringResource(R.string.set_pin)) },
-                            placeholder = { Text("•".repeat(selectedPinLength)) },
+                            value = passwordInput,
+                            onValueChange = { passwordInput = it; passwordError = null },
+                            label = { Text(stringResource(R.string.backup_password)) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth()
                         )
 
                         OutlinedTextField(
-                            value = pinConfirm,
-                            onValueChange = { if (it.length <= selectedPinLength && it.all { c -> c.isDigit() }) pinConfirm = it },
-                            label = { Text(stringResource(R.string.confirm_pin)) },
-                            placeholder = { Text("•".repeat(selectedPinLength)) },
+                            value = passwordConfirm,
+                            onValueChange = { passwordConfirm = it; passwordError = null },
+                            label = { Text(stringResource(R.string.backup_password_confirm)) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        if (pinError != null) {
-                            Text(pinError ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (passwordError != null) {
+                            Text(passwordError ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                         }
+                    } else {
+                        Text(
+                            stringResource(R.string.plain_backup_warning),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
             },
@@ -208,17 +197,17 @@ fun BackupAndRestoreDialog(
                 TextButton(
                     onClick = {
                         if (isEncryptedOption) {
-                            if (pinInput.length != selectedPinLength) {
-                                pinError = context.getString(R.string.pin_required_warning)
+                            if (passwordInput.length < BackupManager.MIN_PASSWORD_LENGTH) {
+                                passwordError = context.getString(R.string.backup_password_short, BackupManager.MIN_PASSWORD_LENGTH)
                                 return@TextButton
                             }
-                            if (pinInput != pinConfirm) {
-                                pinError = context.getString(R.string.pin_mismatch)
+                            if (passwordInput != passwordConfirm) {
+                                passwordError = context.getString(R.string.backup_password_mismatch)
                                 return@TextButton
                             }
-                            exportPin = pinInput
+                            exportPassword = passwordInput
                         } else {
-                            exportPin = null
+                            exportPassword = null
                         }
                         showExportOptionsDialog = false
                         val fileName = BackupManager.generateBackupFileName()
@@ -237,55 +226,13 @@ fun BackupAndRestoreDialog(
     }
 
     pendingEncryptedRawJson?.let { rawJson ->
-        var pinInput by remember { mutableStateOf("") }
-        var isPinError by remember { mutableStateOf(false) }
-
-        AlertDialog(
-            onDismissRequest = { pendingEncryptedRawJson = null },
-            title = { Text(stringResource(R.string.enter_backup_pin)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.enter_backup_pin_desc), style = MaterialTheme.typography.bodyMedium)
-                    OutlinedTextField(
-                        value = pinInput,
-                        onValueChange = {
-                            if (it.length <= 8 && it.all { c -> c.isDigit() }) {
-                                pinInput = it
-                                isPinError = false
-                            }
-                        },
-                        label = { Text("PIN") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        isError = isPinError,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (isPinError) {
-                        Text(stringResource(R.string.decrypt_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+        BackupPasswordDialog(
+            rawJson = rawJson,
+            onDecrypted = { backup ->
+                pendingEncryptedRawJson = null
+                pendingImport = backup
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val decrypted = BackupManager.decryptBackupJson(rawJson, pinInput)
-                        if (decrypted != null && decrypted.devices.isNotEmpty()) {
-                            pendingEncryptedRawJson = null
-                            pendingImport = decrypted
-                        } else {
-                            isPinError = true
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingEncryptedRawJson = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+            onDismiss = { pendingEncryptedRawJson = null }
         )
     }
 

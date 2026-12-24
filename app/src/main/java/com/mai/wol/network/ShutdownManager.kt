@@ -6,6 +6,7 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.Session
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.data.SecretCipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -37,6 +38,7 @@ object ShutdownManager {
         device: DeviceEntity,
         onHostKeyLearned: (String) -> Unit = {}
     ): Result<String> = withContext(Dispatchers.IO) {
+        if (hasLockedSecret(device)) return@withContext lockedSecretFailure()
         when (device.shutdownType.uppercase()) {
             "SSH" -> executeSshShutdown(device, onHostKeyLearned)
             "HTTP_GET" -> executeHttpShutdown(device, "GET")
@@ -49,8 +51,15 @@ object ShutdownManager {
         device: DeviceEntity,
         onHostKeyLearned: (String) -> Unit = {}
     ): Result<String> = withContext(Dispatchers.IO) {
+        if (hasLockedSecret(device)) return@withContext lockedSecretFailure()
         runSsh(device, command = null, onHostKeyLearned)
     }
+
+    private fun hasLockedSecret(device: DeviceEntity): Boolean =
+        listOf(device.shutdownPassword, device.sshPrivateKey, device.sshKeyPassphrase).any(SecretCipher::isLocked)
+
+    private fun lockedSecretFailure(): Result<String> =
+        Result.failure(Exception("Kayıtlı şifre veya anahtar bu telefonda açılamadı. Cihazı düzenleyip yeniden girin."))
 
     /** OpenSSH style fingerprint (SHA256:...) of a saved server key, or blank if it is unreadable. */
     fun hostKeyFingerprint(savedKey: String): String = try {

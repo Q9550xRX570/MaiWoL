@@ -23,6 +23,7 @@ import com.mai.wol.network.ShutdownManager
 import com.mai.wol.network.WolManager
 import com.mai.wol.widget.DeviceIconWidgetProvider
 import com.mai.wol.widget.DeviceWidgetProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainViewModel(
     private val deviceDao: DeviceDao,
@@ -460,7 +462,7 @@ class MainViewModel(
     fun exportBackup(
         context: Context,
         uri: Uri,
-        pin: String? = null,
+        password: String? = null,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
@@ -468,8 +470,10 @@ class MainViewModel(
             try {
                 val currentDevices = deviceDao.getAllDevices().firstOrNull() ?: emptyList()
                 val currentSchedules = scheduleDao.getAllSchedules().firstOrNull() ?: emptyList()
-                val jsonContent = BackupManager.exportBackupToJson(currentDevices, currentSchedules, pin)
-                val success = BackupManager.writeStringToUri(context, uri, jsonContent)
+                val success = withContext(Dispatchers.IO) {
+                    val jsonContent = BackupManager.exportBackupToJson(currentDevices, currentSchedules, password)
+                    BackupManager.writeStringToUri(context, uri, jsonContent)
+                }
                 if (success) {
                     onSuccess()
                 } else {

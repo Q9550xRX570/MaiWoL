@@ -9,8 +9,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(entities = [DeviceEntity::class, ScheduleEntity::class], version = 10, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun deviceDao(): DeviceDao
+    protected abstract fun rawDeviceDao(): DeviceDao
     abstract fun scheduleDao(): ScheduleDao
+
+    private val encryptedDeviceDao by lazy { EncryptedDeviceDao(rawDeviceDao(), SecretCipher.keystore) }
+
+    fun deviceDao(): EncryptedDeviceDao = encryptedDeviceDao
 
     companion object {
         @Volatile
