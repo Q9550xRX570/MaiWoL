@@ -30,8 +30,9 @@ object DeviceWaker {
     }
 
     private suspend fun send(context: Context, device: DeviceEntity, packetCount: Int): Result<Unit> {
-        if (device.relayDeviceId == 0L || WakeDiagnostics.isPhoneOnSameNetwork(context, device)) {
-            return sendDirect(device, packetCount)
+        val isAtHome = WakeDiagnostics.isPhoneOnSameNetwork(context, device)
+        if (device.relayDeviceId == 0L || isAtHome) {
+            return sendDirect(device, packetCount, waitForAll = !isAtHome)
         }
         // The packet costs nothing, and a saved WAN address may still work. Only the relay gives a real answer.
         return coroutineScope {
@@ -55,13 +56,14 @@ object DeviceWaker {
             )
         }
 
-    private suspend fun sendDirect(device: DeviceEntity, packetCount: Int): Result<Unit> =
+    private suspend fun sendDirect(device: DeviceEntity, packetCount: Int, waitForAll: Boolean = true): Result<Unit> =
         WolManager.sendMagicPacket(
             macAddress = device.macAddress,
             ipAddress = device.ipAddress,
             localIp = device.localIp,
             port = device.port,
             secureOnPassword = device.secureOnPassword,
-            packetCount = packetCount
+            packetCount = packetCount,
+            waitForAll = waitForAll
         )
 }

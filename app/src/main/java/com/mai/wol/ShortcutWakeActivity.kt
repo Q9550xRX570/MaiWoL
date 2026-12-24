@@ -58,7 +58,7 @@ class ShortcutWakeActivity : Activity() {
 
                 withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                     val db = AppDatabase.getDatabase(applicationContext)
-                    val device = db.deviceDao().getDeviceById(deviceId)
+                    val device = db.deviceDao().getDeviceForWake(deviceId)
 
                     if (device != null) {
                         val packetCount = prefs.getInt("packet_count", 3)

@@ -15,6 +15,7 @@ import com.mai.wol.data.BackupManager
 import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceDao
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.data.SavedOrder
 import com.mai.wol.data.ScheduleDao
 import com.mai.wol.data.ScheduleEntity
 import com.mai.wol.network.DeviceStatus
@@ -34,6 +35,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -47,7 +50,11 @@ class MainViewModel(
     private val appContext: Context
 ) : ViewModel() {
 
+    private val deviceOrder = MutableStateFlow(SavedOrder.parse(sharedPreferences.getString(SavedOrder.DEVICES, null)))
+    private val scheduleOrder = MutableStateFlow(SavedOrder.parse(sharedPreferences.getString(SavedOrder.SCHEDULES, null)))
+
     val devices: StateFlow<List<DeviceEntity>> = deviceDao.getAllDevices()
+        .combine(deviceOrder) { list, order -> SavedOrder.sort(list, order) { it.id } }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -55,6 +62,7 @@ class MainViewModel(
         )
 
     val allSchedules: StateFlow<List<ScheduleEntity>> = scheduleDao.getAllSchedules()
+        .combine(scheduleOrder, ::sortSchedules)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -351,7 +359,26 @@ class MainViewModel(
     }
 
     fun getSchedulesForDevice(deviceId: Long): Flow<List<ScheduleEntity>> {
-        return scheduleDao.getSchedulesForDevice(deviceId)
+        return scheduleDao.getSchedulesForDevice(deviceId).combine(scheduleOrder, ::sortSchedules)
+    }
+
+    private fun sortSchedules(list: List<ScheduleEntity>, order: List<Long>): List<ScheduleEntity> =
+        SavedOrder.sort(list, order, newFirst = true) { it.id }
+
+    fun updateDeviceOrder(ids: List<Long>) {
+        deviceOrder.value = ids
+        sharedPreferences.edit().putString(SavedOrder.DEVICES, SavedOrder.format(ids)).apply()
+        WolTileService.requestUpdate(appContext)
+    }
+
+    /** [ids] may be the schedules of one device only. */
+    fun updateScheduleOrder(ids: List<Long>) {
+        viewModelScope.launch {
+            val all = sortSchedules(scheduleDao.getAllSchedules().first(), scheduleOrder.value).map { it.id }
+            val order = SavedOrder.merge(all, ids.filter(all::contains))
+            scheduleOrder.value = order
+            sharedPreferences.edit().putString(SavedOrder.SCHEDULES, SavedOrder.format(order)).apply()
+        }
     }
 
     fun saveSchedule(context: Context, schedule: ScheduleEntity) {

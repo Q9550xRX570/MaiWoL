@@ -367,4 +367,9 @@
     <string name="wake_watch_already_on">It was already on.</string>
     <string name="wake_watch_no_answer">No answer after two and a half minutes. Open “Why won\'t it wake?” from the card menu.</string>
     <string name="notification_permission_needed">Allow notifications for MaiWoL in the phone settings first.</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_sending">Sending…</string>
+    <string name="tile_sent">Sent</string>
+    <string name="tile_failed">Not sent</string>
 </resources>

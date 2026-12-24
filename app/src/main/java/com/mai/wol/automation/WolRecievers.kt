@@ -14,7 +14,6 @@ import com.mai.wol.network.DeviceWaker
 import com.mai.wol.network.WolManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -52,7 +51,7 @@ class WolAlarmReceiver : BroadcastReceiver() {
                         }
                     }
 
-                    val device = db.deviceDao().getDeviceById(deviceId)
+                    val device = db.deviceDao().getDeviceForWake(deviceId)
                     if (device != null) {
                         val prefs = context.getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
                         val packetCount = prefs.getInt("packet_count", 3)
@@ -165,7 +164,7 @@ class WolAutomationReceiver : BroadcastReceiver() {
                         val cleanRegex = Regex("[^a-fA-F0-9]")
                         fun clean(mac: String) = mac.replace(cleanRegex, "")
 
-                        val allDevices = db.deviceDao().getAllDevices().firstOrNull() ?: emptyList()
+                        val allDevices = db.deviceDao().getDevicesForWake()
 
                         val targetDevice = when {
                             rawDeviceId != -1L -> allDevices.firstOrNull { it.id == rawDeviceId }

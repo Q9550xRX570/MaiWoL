@@ -367,4 +367,9 @@
     <string name="wake_watch_already_on">Zaten açıktı.</string>
     <string name="wake_watch_no_answer">İki buçuk dakikada cevap gelmedi. Kartın menüsünden “Neden uyanmıyor?” ekranını aç.</string>
     <string name="notification_permission_needed">Önce telefon ayarlarından MaiWoL bildirimlerine izin ver.</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_sending">Gönderiliyor…</string>
+    <string name="tile_sent">Gönderildi</string>
+    <string name="tile_failed">Gönderilemedi</string>
 </resources>

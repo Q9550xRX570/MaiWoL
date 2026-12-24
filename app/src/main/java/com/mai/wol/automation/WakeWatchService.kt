@@ -93,7 +93,7 @@ class WakeWatchService : Service() {
     }
 
     private suspend fun watch(deviceId: Long) {
-        val device = AppDatabase.getDatabase(this).deviceDao().getDeviceById(deviceId) ?: return
+        val device = AppDatabase.getDatabase(this).deviceDao().getDeviceForWake(deviceId) ?: return
         val result = WakeDiagnostics.runWakeTest(
             isUp = { DeviceStatusChecker.checkStatus(this, device).status.answered },
             send = { Result.success(Unit) },

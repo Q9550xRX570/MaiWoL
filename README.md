@@ -47,7 +47,7 @@ On Wi-Fi at home the app uses the local address. On mobile data it uses the WAN 
 
 ## Close to hand
 
-- Groups you can reorder. Wake the whole group from the top bar.
+- Devices, groups, and alarms you can drag into your own order. Wake the whole group from the top bar.
 - A 2×1 card widget and a 1×1 wake icon. Quick Settings tile. Long-press shortcuts on the launcher icon.
 - A one-shot date or a weekly alarm. Alarms are restored after the phone reboots.
 - A background intent for Tasker, MacroDroid, or `adb`.

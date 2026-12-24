@@ -98,7 +98,7 @@ class WidgetUnlockActivity : ComponentActivity() {
             LaunchedEffect(targetDeviceId) {
                 withContext(Dispatchers.IO) {
                     val db = AppDatabase.getDatabase(applicationContext)
-                    val dev = db.deviceDao().getDeviceById(targetDeviceId)
+                    val dev = db.deviceDao().getDeviceForWake(targetDeviceId)
                     withContext(Dispatchers.Main) {
                         targetDeviceName = dev?.name ?: "Cihaz"
                     }
@@ -129,7 +129,7 @@ class WidgetUnlockActivity : ComponentActivity() {
                 }
 
                 val db = AppDatabase.getDatabase(applicationContext)
-                val device = db.deviceDao().getDeviceById(deviceId)
+                val device = db.deviceDao().getDeviceForWake(deviceId)
 
                 if (device != null) {
                     val prefs = getSharedPreferences("wol_settings", Context.MODE_PRIVATE)

@@ -1,14 +1,12 @@
 package com.mai.wol.ui.schedule
 
 import android.app.DatePickerDialog
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -18,18 +16,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.mai.wol.automation.AlarmScheduler
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.ui.common.ReorderableItem
+import com.mai.wol.ui.common.moved
+import com.mai.wol.ui.common.rememberReorderState
 import com.mai.wol.data.ScheduleEntity
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -53,19 +50,18 @@ fun AllSchedulesOverviewDialog(
     var scheduleToDelete by remember { mutableStateOf<ScheduleEntity?>(null) }
 
     var currentScheduleList by remember(schedules) { mutableStateOf(schedules) }
-    var draggedIndex by remember { mutableStateOf<Int?>(null) }
-    var dragAccumulatedOffset by remember { mutableFloatStateOf(0f) }
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderState(
+        listState = listState,
+        keys = currentScheduleList.map { it.id },
+        onMove = { from, to ->
+            val byId = currentScheduleList.associateBy { it.id }
+            currentScheduleList = currentScheduleList.map<ScheduleEntity, Any> { it.id }.moved(from, to).mapNotNull { byId[it] }
+        },
+        onDrop = { viewModel.updateScheduleOrder(currentScheduleList.map { it.id }) }
+    )
 
     val deviceMap = remember(devices) { devices.associateBy { it.id } }
-
-    fun moveScheduleItem(fromIndex: Int, toIndex: Int) {
-        if (fromIndex in currentScheduleList.indices && toIndex in currentScheduleList.indices) {
-            currentScheduleList = currentScheduleList.toMutableList().apply {
-                val item = removeAt(fromIndex)
-                add(toIndex, item)
-            }
-        }
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -112,72 +108,20 @@ fun AllSchedulesOverviewDialog(
                         }
                     }
                 } else {
-                    val density = context.resources.displayMetrics.density
-                    val swapThreshold = 100f * density
-
                     LazyColumn(
+                        state = listState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f, fill = false)
                     ) {
-                        itemsIndexed(currentScheduleList, key = { _, item -> item.id }) { index, schedule ->
-                            val isDragging = (draggedIndex == index)
+                        items(currentScheduleList, key = { it.id }) { schedule ->
                             val targetDev = deviceMap[schedule.deviceId]
                             val deviceName = targetDev?.name ?: "Bilinmeyen Cihaz"
                             val nextTime = AlarmScheduler.getNextTriggerTime(schedule)
                             val nextTimeStr = formatDateTime(nextTime)
 
-                            val elevation by animateDpAsState(
-                                targetValue = if (isDragging) 8.dp else 0.dp,
-                                label = "elevation"
-                            )
-                            val scale by animateFloatAsState(
-                                targetValue = if (isDragging) 1.03f else 1.0f,
-                                label = "scale"
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .zIndex(if (isDragging) 10f else 1f)
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                        translationY = if (isDragging) dragAccumulatedOffset else 0f
-                                    }
-                                    .shadow(elevation, shape = MaterialTheme.shapes.small)
-                                    .pointerInput(Unit) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                draggedIndex = index
-                                                dragAccumulatedOffset = 0f
-                                            },
-                                            onDrag = { change, dragAmount ->
-                                                change.consume()
-                                                dragAccumulatedOffset += dragAmount.y
-
-                                                if (dragAccumulatedOffset > swapThreshold && index < currentScheduleList.size - 1) {
-                                                    moveScheduleItem(index, index + 1)
-                                                    draggedIndex = index + 1
-                                                    dragAccumulatedOffset -= swapThreshold
-                                                } else if (dragAccumulatedOffset < -swapThreshold && index > 0) {
-                                                    moveScheduleItem(index, index - 1)
-                                                    draggedIndex = index - 1
-                                                    dragAccumulatedOffset += swapThreshold
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                draggedIndex = null
-                                                dragAccumulatedOffset = 0f
-                                            },
-                                            onDragCancel = {
-                                                draggedIndex = null
-                                                dragAccumulatedOffset = 0f
-                                            }
-                                        )
-                                    }
-                            ) {
+                            ReorderableItem(reorderState, schedule.id, MaterialTheme.shapes.small) {
                                 ScheduleItemCard(
                                     deviceName = deviceName,
                                     schedule = schedule,
@@ -362,23 +306,22 @@ fun DeviceSchedulesDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val schedules by viewModel.getSchedulesForDevice(device.id).collectAsState(initial = emptyList())
+    val schedules by remember(device.id) { viewModel.getSchedulesForDevice(device.id) }.collectAsState(initial = emptyList())
     var showAddOrEditScheduleSheet by remember { mutableStateOf(false) }
     var scheduleToEdit by remember { mutableStateOf<ScheduleEntity?>(null) }
     var scheduleToDelete by remember { mutableStateOf<ScheduleEntity?>(null) }
 
     var currentScheduleList by remember(schedules) { mutableStateOf(schedules) }
-    var draggedIndex by remember { mutableStateOf<Int?>(null) }
-    var dragAccumulatedOffset by remember { mutableFloatStateOf(0f) }
-
-    fun moveScheduleItem(fromIndex: Int, toIndex: Int) {
-        if (fromIndex in currentScheduleList.indices && toIndex in currentScheduleList.indices) {
-            currentScheduleList = currentScheduleList.toMutableList().apply {
-                val item = removeAt(fromIndex)
-                add(toIndex, item)
-            }
-        }
-    }
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderState(
+        listState = listState,
+        keys = currentScheduleList.map { it.id },
+        onMove = { from, to ->
+            val byId = currentScheduleList.associateBy { it.id }
+            currentScheduleList = currentScheduleList.map<ScheduleEntity, Any> { it.id }.moved(from, to).mapNotNull { byId[it] }
+        },
+        onDrop = { viewModel.updateScheduleOrder(currentScheduleList.map { it.id }) }
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -417,70 +360,18 @@ fun DeviceSchedulesDialog(
                         }
                     }
                 } else {
-                    val density = context.resources.displayMetrics.density
-                    val swapThreshold = 100f * density
-
                     LazyColumn(
+                        state = listState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f, fill = false)
                     ) {
-                        itemsIndexed(currentScheduleList, key = { _, item -> item.id }) { index, schedule ->
-                            val isDragging = (draggedIndex == index)
+                        items(currentScheduleList, key = { it.id }) { schedule ->
                             val nextTime = AlarmScheduler.getNextTriggerTime(schedule)
                             val nextTimeStr = formatDateTime(nextTime)
 
-                            val elevation by animateDpAsState(
-                                targetValue = if (isDragging) 8.dp else 0.dp,
-                                label = "elevation"
-                            )
-                            val scale by animateFloatAsState(
-                                targetValue = if (isDragging) 1.03f else 1.0f,
-                                label = "scale"
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .zIndex(if (isDragging) 10f else 1f)
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                        translationY = if (isDragging) dragAccumulatedOffset else 0f
-                                    }
-                                    .shadow(elevation, shape = MaterialTheme.shapes.small)
-                                    .pointerInput(Unit) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                draggedIndex = index
-                                                dragAccumulatedOffset = 0f
-                                            },
-                                            onDrag = { change, dragAmount ->
-                                                change.consume()
-                                                dragAccumulatedOffset += dragAmount.y
-
-                                                if (dragAccumulatedOffset > swapThreshold && index < currentScheduleList.size - 1) {
-                                                    moveScheduleItem(index, index + 1)
-                                                    draggedIndex = index + 1
-                                                    dragAccumulatedOffset -= swapThreshold
-                                                } else if (dragAccumulatedOffset < -swapThreshold && index > 0) {
-                                                    moveScheduleItem(index, index - 1)
-                                                    draggedIndex = index - 1
-                                                    dragAccumulatedOffset += swapThreshold
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                draggedIndex = null
-                                                dragAccumulatedOffset = 0f
-                                            },
-                                            onDragCancel = {
-                                                draggedIndex = null
-                                                dragAccumulatedOffset = 0f
-                                            }
-                                        )
-                                    }
-                            ) {
+                            ReorderableItem(reorderState, schedule.id, MaterialTheme.shapes.small) {
                                 ScheduleItemCard(
                                     deviceName = device.name,
                                     schedule = schedule,

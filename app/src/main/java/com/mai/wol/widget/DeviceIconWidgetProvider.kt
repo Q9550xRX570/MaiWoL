@@ -71,7 +71,7 @@ class DeviceIconWidgetProvider : AppWidgetProvider() {
 
                     withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                         val db = AppDatabase.getDatabase(context)
-                        val device = db.deviceDao().getDeviceById(deviceId)
+                        val device = db.deviceDao().getDeviceForWake(deviceId)
 
                         if (device != null) {
                             val packetCount = prefs.getInt("packet_count", 3)
@@ -133,7 +133,7 @@ class DeviceIconWidgetProvider : AppWidgetProvider() {
 
             CoroutineScope(Dispatchers.IO).launch {
                 val db = AppDatabase.getDatabase(context)
-                val device = db.deviceDao().getDeviceById(deviceId)
+                val device = db.deviceDao().getDeviceForWake(deviceId)
 
                 if (device != null) {
                     views.setTextViewText(R.id.widget_icon_name, device.name)

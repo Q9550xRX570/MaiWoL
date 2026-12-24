@@ -23,6 +23,14 @@ class EncryptedDeviceDao(
         raw.getDeviceById(id)?.let(::decrypt)
     }
 
+    /**
+     * For waking and status checks, which need no secret. Skips the Keystore, so widgets and the tile
+     * react sooner. The secrets in the result are still encrypted: never save it back or sign in with it.
+     */
+    suspend fun getDeviceForWake(id: Long): DeviceEntity? = raw.getDeviceById(id)
+
+    suspend fun getDevicesForWake(): List<DeviceEntity> = raw.getAllDevicesList()
+
     override suspend fun insertDevice(device: DeviceEntity): Long = withContext(Dispatchers.IO) {
         raw.insertDevice(encrypt(device))
     }
