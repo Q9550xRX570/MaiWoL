@@ -5,9 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.WindowManager
 import android.widget.Toast
 import com.mai.wol.data.AppDatabase
-import com.mai.wol.network.WolManager
+import com.mai.wol.network.DeviceWaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,6 +40,11 @@ class ShortcutWakeActivity : Activity() {
             return
         }
 
+        // This window is invisible. A relay can take a few seconds, so taps must reach the screen behind it.
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        )
+
         CoroutineScope(Dispatchers.IO).launch {
             var wakeLock: PowerManager.WakeLock? = null
             try {
@@ -47,24 +53,17 @@ class ShortcutWakeActivity : Activity() {
                     PowerManager.PARTIAL_WAKE_LOCK,
                     "MaiWoL:ShortcutWakeLock"
                 )?.apply {
-                    acquire(4000)
+                    acquire(DeviceWaker.WAKE_LOCK_MS)
                 }
 
-                withTimeoutOrNull(6000L) {
+                withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                     val db = AppDatabase.getDatabase(applicationContext)
                     val device = db.deviceDao().getDeviceById(deviceId)
 
                     if (device != null) {
                         val packetCount = prefs.getInt("packet_count", 3)
 
-                        val result = WolManager.sendMagicPacket(
-                            macAddress = device.macAddress,
-                            ipAddress = device.ipAddress,
-                            localIp = device.localIp,
-                            port = device.port,
-                            secureOnPassword = device.secureOnPassword,
-                            packetCount = packetCount
-                        )
+                        val result = DeviceWaker.wake(applicationContext, device, packetCount)
 
                         withContext(Dispatchers.Main) {
                             result.fold(

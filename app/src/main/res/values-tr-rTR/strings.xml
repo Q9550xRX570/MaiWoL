@@ -334,4 +334,17 @@
     <string name="wake_test_already_on">Bilgisayar zaten açık. Kapat ya da uykuya al, sonra yeniden dene.</string>
     <string name="wake_test_woke">Çalışıyor. Bilgisayar %1$d saniye sonra cevap verdi.</string>
     <string name="wake_test_no_answer">Cevap yok. Bilgisayar açıldıysa uyandırma çalışıyor, yalnızca durum kontrolü göremiyor: cihazı düzenleyip onda açık olan bir TCP portu yaz. Açılmadıysa yukarıdaki sıradaki adıma geç.</string>
+
+    <!-- Relay -->
+    <string name="relay_title">Aracı Cihazla Uyandırma</string>
+    <string name="relay_desc_empty">Dışarıdayken paketi evde hep açık duran bir Raspberry Pi, NAS veya yönlendirici gönderebilir. Önce onu SSH ayarıyla cihaz olarak ekle, sonra buradan seç.</string>
+    <string name="relay_desc">Telefon aynı ağda değilse uygulama bu cihaza SSH ile bağlanır ve paketi oradan gönderir. Yönlendiricide uyandırma portu açmak gerekmez.</string>
+    <string name="relay_none">Yok</string>
+    <string name="relay_command">Özel Komut (isteğe bağlı)</string>
+    <string name="relay_command_hint">Linux ve macOS için boş bırak. Diğer sistemlerde komutu yaz; {mac} yerine MAC adresi konur.</string>
+    <string name="relay_test">Bu Cihazdan Gönder</string>
+    <string name="relay_test_ok">Paket bu cihazdan gönderildi.</string>
+    <string name="check_relay_used">Paket, seçtiğin aracı cihaz üzerinden evden gönderiliyor.</string>
+    <string name="step_use_relay">Ya da paketi evin içinden gönder</string>
+    <string name="step_use_relay_desc">Evde hep açık bir Raspberry Pi, NAS veya yönlendirici varsa, bu bilgisayarı düzenlerken “Aracı Cihazla Uyandırma” altında onu seç. Telefon ona Tailscale gibi bir VPN ile ulaşıyorsa gerçek IP olmadan da çalışır.</string>
 </resources>

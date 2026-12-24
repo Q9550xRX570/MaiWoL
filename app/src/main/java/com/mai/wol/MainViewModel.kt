@@ -20,7 +20,7 @@ import com.mai.wol.network.DeviceStatusChecker
 import com.mai.wol.network.SettledStatus
 import com.mai.wol.network.StatusResult
 import com.mai.wol.network.ShutdownManager
-import com.mai.wol.network.WolManager
+import com.mai.wol.network.DeviceWaker
 import com.mai.wol.widget.DeviceIconWidgetProvider
 import com.mai.wol.widget.DeviceWidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -268,6 +268,7 @@ class MainViewModel(
         wakeWatches.remove(device.id)
         viewModelScope.launch {
             deviceDao.deleteDevice(device)
+            deviceDao.clearRelay(device.id)
             DeviceWidgetProvider.updateAllWidgets(appContext)
             DeviceIconWidgetProvider.updateAllWidgets(appContext)
             WolTileService.requestUpdate(appContext)
@@ -377,14 +378,7 @@ class MainViewModel(
     fun sendWol(device: DeviceEntity, onResult: (Boolean, String?) -> Unit) {
         viewModelScope.launch {
             val currentPacketCount = _packetCount.value
-            val result = WolManager.sendMagicPacket(
-                macAddress = device.macAddress,
-                ipAddress = device.ipAddress,
-                localIp = device.localIp,
-                port = device.port,
-                secureOnPassword = device.secureOnPassword,
-                packetCount = currentPacketCount
-            )
+            val result = DeviceWaker.wake(appContext, device, currentPacketCount)
             result.fold(
                 onSuccess = {
                     val newWakeUps = _totalWakeUps.value + 1
@@ -402,6 +396,10 @@ class MainViewModel(
             )
         }
     }
+
+    /** Always goes through the relay, so it can be tried at home as well. */
+    suspend fun testRelay(device: DeviceEntity): Result<Unit> =
+        DeviceWaker.wakeThroughRelay(deviceDao, device, _packetCount.value)
 
     fun sendShutdown(device: DeviceEntity, onResult: (Boolean, String?) -> Unit) {
         viewModelScope.launch {
@@ -423,14 +421,7 @@ class MainViewModel(
 
             val woke = mutableListOf<DeviceEntity>()
             deviceList.forEachIndexed { index, device ->
-                val result = WolManager.sendMagicPacket(
-                    macAddress = device.macAddress,
-                    ipAddress = device.ipAddress,
-                    localIp = device.localIp,
-                    port = device.port,
-                    secureOnPassword = device.secureOnPassword,
-                    packetCount = currentPacketCount
-                )
+                val result = DeviceWaker.wake(appContext, device, currentPacketCount)
                 result.fold(
                     onSuccess = {
                         successCount++
@@ -497,13 +488,19 @@ class MainViewModel(
                 val oldToNewIdMap = mutableMapOf<Long, Long>()
 
                 for (dev in backupData.devices) {
-                    val newDev = dev.copy(id = 0L)
+                    val newDev = dev.copy(id = 0L, relayDeviceId = 0L)
                     val newId = deviceDao.insertDevice(newDev)
                     oldToNewIdMap[dev.id] = newId
                     importedCount++
                     if (newDev.groupName.isNotBlank()) {
                         addGroup(newDev.groupName)
                     }
+                }
+
+                // Ids change on import, and a relay can come after the devices that use it.
+                for (dev in backupData.devices) {
+                    val relayId = oldToNewIdMap[dev.relayDeviceId] ?: continue
+                    oldToNewIdMap[dev.id]?.let { deviceDao.setRelay(it, relayId) }
                 }
 
                 for (sch in backupData.schedules) {

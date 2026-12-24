@@ -31,6 +31,8 @@ class SecretStorageTest {
         override suspend fun updateDevice(device: DeviceEntity) {
             rows.value = rows.value.map { if (it.id == device.id) device else it }
         }
+        override suspend fun setRelay(id: Long, relayId: Long) = Unit
+        override suspend fun clearRelay(relayId: Long) = Unit
         override suspend fun saveSshHostKeyIfMissing(id: Long, hostKey: String) = Unit
         override suspend fun replaceSecrets(
             id: Long,

@@ -60,6 +60,14 @@ class WakeDiagnosticsTest {
     }
 
     @Test
+    fun relayReplacesTheWanAddressOnlyWhenAway() {
+        val relayed = device().copy(relayDeviceId = 7)
+        assertEquals(WakeCheck.RELAY_USED, evaluate(relayed, mobile).last())
+        assertEquals(WakeCheck.RELAY_USED, evaluate(relayed, otherWifi).last())
+        assertEquals(WakeCheck.SAME_NETWORK, evaluate(relayed, home).last())
+    }
+
+    @Test
     fun missingLocalAddressOnWifiIsOnlyAWarning() {
         assertEquals(WakeCheck.LOCAL_IP_MISSING, evaluate(device(localIp = ""), home).last())
         assertEquals(WakeCheck.AWAY_WITHOUT_WAN, evaluate(device(localIp = ""), mobile).last())

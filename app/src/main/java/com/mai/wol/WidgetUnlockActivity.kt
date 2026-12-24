@@ -37,7 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mai.wol.data.AppDatabase
-import com.mai.wol.network.WolManager
+import com.mai.wol.network.DeviceWaker
 import com.mai.wol.ui.lock.LockIconWithCenterDot
 import com.mai.wol.ui.theme.MaiWoLTheme
 import kotlinx.coroutines.CoroutineScope
@@ -125,7 +125,7 @@ class WidgetUnlockActivity : ComponentActivity() {
                     PowerManager.PARTIAL_WAKE_LOCK,
                     "MaiWoL:WidgetUnlockWakeLock"
                 )?.apply {
-                    acquire(4000)
+                    acquire(DeviceWaker.WAKE_LOCK_MS)
                 }
 
                 val db = AppDatabase.getDatabase(applicationContext)
@@ -135,14 +135,7 @@ class WidgetUnlockActivity : ComponentActivity() {
                     val prefs = getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
                     val packetCount = prefs.getInt("packet_count", 3)
 
-                    val result = WolManager.sendMagicPacket(
-                        macAddress = device.macAddress,
-                        ipAddress = device.ipAddress,
-                        localIp = device.localIp,
-                        port = device.port,
-                        secureOnPassword = device.secureOnPassword,
-                        packetCount = packetCount
-                    )
+                    val result = DeviceWaker.wake(applicationContext, device, packetCount)
 
                     withContext(Dispatchers.Main) {
                         result.fold(

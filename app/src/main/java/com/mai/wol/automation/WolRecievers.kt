@@ -10,6 +10,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.mai.wol.R
 import com.mai.wol.data.AppDatabase
+import com.mai.wol.network.DeviceWaker
 import com.mai.wol.network.WolManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,10 +34,10 @@ class WolAlarmReceiver : BroadcastReceiver() {
                     PowerManager.PARTIAL_WAKE_LOCK,
                     "MaiWoL:ScheduledWolWakeLock"
                 )?.apply {
-                    acquire(5000)
+                    acquire(DeviceWaker.WAKE_LOCK_MS)
                 }
 
-                withTimeoutOrNull(9000L) {
+                withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                     val db = AppDatabase.getDatabase(context)
 
                     // Sonraki alarm paketten önce kurulur: DNS takılıp süre dolsa da haftalık alarm devam eder.
@@ -56,14 +57,7 @@ class WolAlarmReceiver : BroadcastReceiver() {
                         val prefs = context.getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
                         val packetCount = prefs.getInt("packet_count", 3)
 
-                        WolManager.sendMagicPacket(
-                            macAddress = device.macAddress,
-                            ipAddress = device.ipAddress,
-                            localIp = device.localIp,
-                            port = device.port,
-                            secureOnPassword = device.secureOnPassword,
-                            packetCount = packetCount
-                        )
+                        DeviceWaker.wake(context, device, packetCount)
 
                         showNotification(context, device.name)
                     }
@@ -159,10 +153,10 @@ class WolAutomationReceiver : BroadcastReceiver() {
                         PowerManager.PARTIAL_WAKE_LOCK,
                         "MaiWoL:ExternalAutomationWakeLock"
                     )?.apply {
-                        acquire(5000)
+                        acquire(DeviceWaker.WAKE_LOCK_MS)
                     }
 
-                    withTimeoutOrNull(9000L) {
+                    withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                         val db = AppDatabase.getDatabase(context)
                         val prefs = context.getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
                         val packetCount = intent.getStringExtra("packet_count")?.toIntOrNull()
@@ -184,14 +178,7 @@ class WolAutomationReceiver : BroadcastReceiver() {
 
                         if (targetDevice != null) {
                             sentDeviceName = targetDevice.name
-                            WolManager.sendMagicPacket(
-                                macAddress = targetDevice.macAddress,
-                                ipAddress = targetDevice.ipAddress,
-                                localIp = targetDevice.localIp,
-                                port = targetDevice.port,
-                                secureOnPassword = targetDevice.secureOnPassword,
-                                packetCount = packetCount
-                            )
+                            DeviceWaker.wake(context, targetDevice, packetCount)
                         } else if (!rawMac.isNullOrBlank()) {
                             sentDeviceName = rawMac
                             WolManager.sendMagicPacket(

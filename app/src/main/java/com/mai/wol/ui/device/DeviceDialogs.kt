@@ -45,6 +45,8 @@ fun AddOrEditDeviceDialog(
     useShizuku: Boolean,
     existingGroups: List<String> = emptyList(),
     defaultGroup: String = "",
+    relayCandidates: List<DeviceEntity> = emptyList(),
+    onTestRelay: suspend (DeviceEntity) -> Result<Unit>,
     onDismiss: () -> Unit,
     onConfirm: (DeviceEntity) -> Unit
 ) {
@@ -59,6 +61,10 @@ fun AddOrEditDeviceDialog(
     var portText by remember { mutableStateOf(deviceToEdit?.port?.toString() ?: "9") }
     var tcpPortText by remember { mutableStateOf(deviceToEdit?.tcpPort?.takeIf { it > 0 }?.toString() ?: "") }
     var statusProtocol by remember { mutableStateOf(deviceToEdit?.statusProtocol ?: "TCP") }
+    var relayDeviceId by remember { mutableLongStateOf(deviceToEdit?.relayDeviceId ?: 0L) }
+    var relayCommand by remember { mutableStateOf(deviceToEdit?.relayCommand ?: "") }
+    var isTestingRelay by remember { mutableStateOf(false) }
+    var relayTest by remember { mutableStateOf<Result<Unit>?>(null) }
     var secureOn by remember { mutableStateOf(deviceToEdit?.secureOnPassword ?: "") }
     var groupName by remember { mutableStateOf(deviceToEdit?.groupName ?: defaultGroup) }
 
@@ -146,7 +152,9 @@ fun AddOrEditDeviceDialog(
             sshPrivateKey = sshPrivateKey,
             sshKeyPassphrase = sshKeyPassphrase,
             sshHostKey = sshHostKey,
-            statusProtocol = statusProtocol
+            statusProtocol = statusProtocol,
+            relayDeviceId = relayDeviceId,
+            relayCommand = relayCommand.trim()
         )
     }
 
@@ -297,6 +305,81 @@ fun AddOrEditDeviceDialog(
                 checkResult?.let { result ->
                     if (!isChecking) {
                         DeviceStatusBadge(result = result, onRefresh = {})
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                Text(
+                    text = stringResource(R.string.relay_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(if (relayCandidates.isEmpty()) R.string.relay_desc_empty else R.string.relay_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (relayCandidates.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        FilterChip(
+                            selected = relayDeviceId == 0L,
+                            onClick = { relayDeviceId = 0L; relayTest = null },
+                            enabled = !isTestingRelay,
+                            label = { Text(stringResource(R.string.relay_none), style = MaterialTheme.typography.labelSmall) }
+                        )
+                        relayCandidates.forEach { candidate ->
+                            FilterChip(
+                                selected = relayDeviceId == candidate.id,
+                                onClick = { relayDeviceId = candidate.id; relayTest = null },
+                                enabled = !isTestingRelay,
+                                label = { Text(candidate.name, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                }
+
+                if (relayDeviceId != 0L) {
+                    OutlinedTextField(
+                        value = relayCommand,
+                        onValueChange = { relayCommand = it; relayTest = null },
+                        label = { Text(stringResource(R.string.relay_command)) },
+                        supportingText = { Text(stringResource(R.string.relay_command_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            isTestingRelay = true
+                            relayTest = null
+                            scope.launch {
+                                relayTest = onTestRelay(buildDevice())
+                                isTestingRelay = false
+                            }
+                        },
+                        enabled = !isTestingRelay && mac.isNotBlank()
+                    ) {
+                        if (isTestingRelay) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(stringResource(R.string.relay_test))
+                    }
+                    relayTest?.let { outcome ->
+                        Text(
+                            text = outcome.fold(
+                                onSuccess = { stringResource(R.string.relay_test_ok) },
+                                onFailure = { stringResource(R.string.packet_sent_error, it.message.orEmpty()) }
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (outcome.isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
                     }
                 }
 

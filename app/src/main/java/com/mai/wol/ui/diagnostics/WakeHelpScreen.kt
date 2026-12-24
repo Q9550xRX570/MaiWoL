@@ -21,12 +21,12 @@ import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.CheckLevel
 import com.mai.wol.network.ComputerOs
 import com.mai.wol.network.DeviceStatusChecker
+import com.mai.wol.network.DeviceWaker
 import com.mai.wol.network.WakeCheck
 import com.mai.wol.network.WakeDiagnostics
 import com.mai.wol.network.WakeStep
 import com.mai.wol.network.WakeSymptom
 import com.mai.wol.network.WakeTestResult
-import com.mai.wol.network.WolManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -232,14 +232,7 @@ private fun WakeTestCard(device: DeviceEntity, packetCount: Int) {
                             result = WakeDiagnostics.runWakeTest(
                                 isUp = { DeviceStatusChecker.checkStatus(context, device).status.answered },
                                 send = {
-                                    WolManager.sendMagicPacket(
-                                        macAddress = device.macAddress,
-                                        ipAddress = device.ipAddress,
-                                        localIp = device.localIp,
-                                        port = device.port,
-                                        secureOnPassword = device.secureOnPassword,
-                                        packetCount = packetCount
-                                    )
+                                    DeviceWaker.wake(context, device, packetCount)
                                 }
                             )
                             job = null
@@ -281,6 +274,7 @@ private fun checkText(check: WakeCheck): Int = when (check) {
     WakeCheck.WAN_CARRIER_NAT -> R.string.check_wan_carrier_nat
     WakeCheck.WAN_NOT_FOUND -> R.string.check_wan_not_found
     WakeCheck.WAN_NEEDS_ROUTER -> R.string.check_wan_needs_router
+    WakeCheck.RELAY_USED -> R.string.check_relay_used
 }
 
 private fun stepText(step: WakeStep): Pair<Int, Int> = when (step) {
@@ -297,4 +291,5 @@ private fun stepText(step: WakeStep): Pair<Int, Int> = when (step) {
     WakeStep.ROUTER_FORWARD -> R.string.step_router_forward to R.string.step_router_forward_desc
     WakeStep.ROUTER_FIXED_ADDRESS -> R.string.step_router_fixed_address to R.string.step_router_fixed_address_desc
     WakeStep.PUBLIC_ADDRESS -> R.string.step_public_address to R.string.step_public_address_desc
+    WakeStep.USE_RELAY -> R.string.step_use_relay to R.string.step_use_relay_desc
 }

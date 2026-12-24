@@ -334,4 +334,17 @@
     <string name="wake_test_already_on">The computer is already on. Turn it off or put it to sleep, then try again.</string>
     <string name="wake_test_woke">It works. The computer answered after %1$d seconds.</string>
     <string name="wake_test_no_answer">No answer. If the computer did turn on, waking works and only the status check fails: edit the device and enter a TCP port that is open on it. If it stayed off, go on with the next step above.</string>
+
+    <!-- Relay -->
+    <string name="relay_title">Wake Through Another Device</string>
+    <string name="relay_desc_empty">A Raspberry Pi, a NAS, or a router that is always on can send the packet when you are away. Add it as a device with SSH first, then choose it here.</string>
+    <string name="relay_desc">When the phone is not on the same network, the app signs in to this device over SSH and sends the packet from there. No wake port has to be opened on the router.</string>
+    <string name="relay_none">None</string>
+    <string name="relay_command">Own Command (optional)</string>
+    <string name="relay_command_hint">Leave empty for Linux and macOS. For other systems write a command; {mac} becomes the MAC address.</string>
+    <string name="relay_test">Send Through This Device</string>
+    <string name="relay_test_ok">The device sent the packet.</string>
+    <string name="check_relay_used">The packet is sent from home, through the relay device you chose.</string>
+    <string name="step_use_relay">Or send the packet from inside your home</string>
+    <string name="step_use_relay_desc">If you have a Raspberry Pi, NAS, or router that is always on, choose it under “Wake Through Another Device” when you edit this computer. It works without a public address too, if the phone reaches it through a VPN such as Tailscale.</string>
 </resources>

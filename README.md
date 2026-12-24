@@ -12,6 +12,7 @@ Wake a computer from your phone. The magic packet goes from your phone to your n
 ## What you can do
 
 - Wake one computer, or every computer in a group.
+- Away from home, send the packet from a Raspberry Pi, NAS, or router that is always on. The app signs in to it over SSH, so no wake port has to be open.
 - See whether it answered, and why the card says so.
 - Find out why a computer does not wake: checks on the phone, steps for Windows, Linux, and macOS, and a live test.
 - Shut it down over SSH or a webhook, only if you set that up.

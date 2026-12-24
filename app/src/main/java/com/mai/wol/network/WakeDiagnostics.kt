@@ -33,7 +33,8 @@ enum class WakeCheck(val level: CheckLevel) {
     WAN_PRIVATE(CheckLevel.PROBLEM),
     WAN_CARRIER_NAT(CheckLevel.PROBLEM),
     WAN_NOT_FOUND(CheckLevel.PROBLEM),
-    WAN_NEEDS_ROUTER(CheckLevel.WARNING)
+    WAN_NEEDS_ROUTER(CheckLevel.WARNING),
+    RELAY_USED(CheckLevel.OK)
 }
 
 enum class ComputerOs { WINDOWS, LINUX, MAC }
@@ -53,7 +54,8 @@ enum class WakeStep {
     SAME_NETWORK,
     ROUTER_FORWARD,
     ROUTER_FIXED_ADDRESS,
-    PUBLIC_ADDRESS
+    PUBLIC_ADDRESS,
+    USE_RELAY
 }
 
 sealed interface WakeTestResult {
@@ -67,6 +69,9 @@ sealed interface WakeTestResult {
 object WakeDiagnostics {
 
     const val TEST_SECONDS = 180
+
+    suspend fun isPhoneOnSameNetwork(context: Context, device: DeviceEntity): Boolean =
+        withContext(Dispatchers.IO) { isOnSameNetwork(device, readPhoneNetwork(context)) }
 
     suspend fun check(context: Context, device: DeviceEntity): List<WakeCheck> = withContext(Dispatchers.IO) {
         val phone = readPhoneNetwork(context)
@@ -98,6 +103,7 @@ object WakeDiagnostics {
             val hasWan = device.ipAddress.isNotBlank() && !isPrivate(device.ipAddress)
             when {
                 isOnSameNetwork(device, phone) -> add(WakeCheck.SAME_NETWORK)
+                device.relayDeviceId != 0L -> add(WakeCheck.RELAY_USED)
                 // Without a local address, or behind a VPN, being at home cannot be ruled out.
                 phone.link == PhoneLink.LAN && !hasWan && (phone.vpn || lanAddress(device).isEmpty()) -> {
                     if (lanAddress(device).isEmpty()) add(WakeCheck.LOCAL_IP_MISSING)
@@ -127,7 +133,7 @@ object WakeDiagnostics {
                 ComputerOs.LINUX -> listOf(WakeStep.LINUX_KEEP, WakeStep.BIOS_DEEP_SLEEP, WakeStep.BIOS_WAKE)
                 ComputerOs.MAC -> listOf(WakeStep.MAC_ONLY_SLEEP)
             }
-            WakeSymptom.NOT_AWAY -> listOf(WakeStep.ROUTER_FORWARD, WakeStep.ROUTER_FIXED_ADDRESS, WakeStep.PUBLIC_ADDRESS)
+            WakeSymptom.NOT_AWAY -> listOf(WakeStep.ROUTER_FORWARD, WakeStep.ROUTER_FIXED_ADDRESS, WakeStep.PUBLIC_ADDRESS, WakeStep.USE_RELAY)
             WakeSymptom.SOMETIMES -> when (os) {
                 ComputerOs.WINDOWS -> listOf(WakeStep.WINDOWS_FAST_STARTUP)
                 ComputerOs.LINUX -> listOf(WakeStep.LINUX_KEEP)

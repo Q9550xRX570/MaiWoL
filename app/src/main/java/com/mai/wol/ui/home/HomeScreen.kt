@@ -830,6 +830,8 @@ fun HomeScreen(
                             useShizuku = isShizukuEnabled,
                             existingGroups = allGroups,
                             defaultGroup = selectedGroup,
+                            relayCandidates = devices.filter { it.shutdownType == "SSH" },
+                            onTestRelay = viewModel::testRelay,
                             onDismiss = { showAddDialog = false },
                             onConfirm = { newDevice ->
                                 viewModel.addDevice(newDevice)
@@ -844,6 +846,8 @@ fun HomeScreen(
                             useShizuku = isShizukuEnabled,
                             existingGroups = allGroups,
                             defaultGroup = device.groupName,
+                            relayCandidates = devices.filter { it.shutdownType == "SSH" && it.id != device.id },
+                            onTestRelay = viewModel::testRelay,
                             onDismiss = { deviceToEdit = null },
                             onConfirm = { updatedDevice ->
                                 viewModel.updateDevice(updatedDevice)

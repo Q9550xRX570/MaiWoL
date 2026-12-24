@@ -28,6 +28,12 @@ interface DeviceDao {
     @Query("UPDATE devices SET sshHostKey = :hostKey WHERE id = :id AND sshHostKey = ''")
     suspend fun saveSshHostKeyIfMissing(id: Long, hostKey: String)
 
+    @Query("UPDATE devices SET relayDeviceId = :relayId WHERE id = :id")
+    suspend fun setRelay(id: Long, relayId: Long)
+
+    @Query("UPDATE devices SET relayDeviceId = 0 WHERE relayDeviceId = :relayId")
+    suspend fun clearRelay(relayId: Long)
+
     /** Changes the secrets only if nobody saved the device in between. */
     @Query(
         "UPDATE devices SET shutdownPassword = :password, sshPrivateKey = :key, sshKeyPassphrase = :passphrase " +

@@ -13,7 +13,7 @@ import com.mai.wol.MainActivity
 import com.mai.wol.R
 import com.mai.wol.WidgetUnlockActivity
 import com.mai.wol.data.AppDatabase
-import com.mai.wol.network.WolManager
+import com.mai.wol.network.DeviceWaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,24 +67,17 @@ class DeviceWidgetProvider : AppWidgetProvider() {
                         PowerManager.PARTIAL_WAKE_LOCK,
                         "MaiWoL:WidgetCardWakeLock"
                     )?.apply {
-                        acquire(4000)
+                        acquire(DeviceWaker.WAKE_LOCK_MS)
                     }
 
-                    withTimeoutOrNull(6000L) {
+                    withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                         val db = AppDatabase.getDatabase(context)
                         val device = db.deviceDao().getDeviceById(deviceId)
 
                         if (device != null) {
                             val packetCount = prefs.getInt("packet_count", 3)
 
-                            val result = WolManager.sendMagicPacket(
-                                macAddress = device.macAddress,
-                                ipAddress = device.ipAddress,
-                                localIp = device.localIp,
-                                port = device.port,
-                                secureOnPassword = device.secureOnPassword,
-                                packetCount = packetCount
-                            )
+                            val result = DeviceWaker.wake(context, device, packetCount)
 
                             withContext(Dispatchers.Main) {
                                 result.fold(

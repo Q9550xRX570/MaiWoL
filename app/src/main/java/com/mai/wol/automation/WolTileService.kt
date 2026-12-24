@@ -16,7 +16,7 @@ import com.mai.wol.MainActivity
 import com.mai.wol.R
 import com.mai.wol.WidgetUnlockActivity
 import com.mai.wol.data.AppDatabase
-import com.mai.wol.network.WolManager
+import com.mai.wol.network.DeviceWaker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -99,19 +99,12 @@ class WolTileService : TileService() {
                     PowerManager.PARTIAL_WAKE_LOCK,
                     "MaiWoL:TileWakeLock"
                 )?.apply {
-                    acquire(4000)
+                    acquire(DeviceWaker.WAKE_LOCK_MS)
                 }
 
-                withTimeoutOrNull(6000L) {
+                withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                     val packetCount = prefs.getInt("packet_count", 3)
-                    val result = WolManager.sendMagicPacket(
-                        macAddress = targetDevice.macAddress,
-                        ipAddress = targetDevice.ipAddress,
-                        localIp = targetDevice.localIp,
-                        port = targetDevice.port,
-                        secureOnPassword = targetDevice.secureOnPassword,
-                        packetCount = packetCount
-                    )
+                    val result = DeviceWaker.wake(applicationContext, targetDevice, packetCount)
 
                     withContext(Dispatchers.Main) {
                         tile.state = Tile.STATE_ACTIVE
