@@ -230,7 +230,7 @@ private fun WakeTestCard(device: DeviceEntity, packetCount: Int) {
                         result = null
                         job = scope.launch {
                             result = WakeDiagnostics.runWakeTest(
-                                isUp = { DeviceStatusChecker.checkStatus(context, device).status.answered },
+                                isUp = { DeviceStatusChecker.hasStarted(context, device) },
                                 send = {
                                     DeviceWaker.wake(context, device, packetCount, watch = false)
                                 }

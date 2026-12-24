@@ -28,8 +28,14 @@ import com.mai.wol.network.DeviceStatusChecker
 import com.mai.wol.network.NetworkScanner
 import com.mai.wol.network.ScannedDevice
 import com.mai.wol.network.ShutdownManager
+import com.mai.wol.network.ProtocolReason
 import com.mai.wol.network.SshKeyInfo
+import com.mai.wol.network.SshKeyText
+import com.mai.wol.network.StatusProtocol
+import com.mai.wol.network.StatusProtocols
 import com.mai.wol.network.StatusResult
+import com.mai.wol.ui.common.fillsPassword
+import com.mai.wol.ui.common.fillsUsername
 import com.mai.wol.ui.home.DeviceStatusBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,7 +67,7 @@ fun AddOrEditDeviceDialog(
     var localIp by remember { mutableStateOf(deviceToEdit?.localIp ?: "") }
     var portText by remember { mutableStateOf(deviceToEdit?.port?.toString() ?: "9") }
     var tcpPortText by remember { mutableStateOf(deviceToEdit?.tcpPort?.takeIf { it > 0 }?.toString() ?: "") }
-    var statusProtocol by remember { mutableStateOf(deviceToEdit?.statusProtocol ?: "TCP") }
+    var statusProtocol by remember { mutableStateOf(deviceToEdit?.statusProtocol ?: StatusProtocols.AUTO) }
     var relayDeviceId by remember { mutableLongStateOf(deviceToEdit?.relayDeviceId ?: 0L) }
     var relayCommand by remember { mutableStateOf(deviceToEdit?.relayCommand ?: "") }
     var isTestingRelay by remember { mutableStateOf(false) }
@@ -108,6 +114,23 @@ fun AddOrEditDeviceDialog(
         }
     }
 
+    var showPasteKey by remember { mutableStateOf(false) }
+    var pasteKeyError by remember { mutableStateOf<String?>(null) }
+
+    /** Returns null when the key was accepted, otherwise the reason to show. */
+    suspend fun usePrivateKey(text: String): String? {
+        val key = SshKeyText.normalize(text)
+        val info = withContext(Dispatchers.IO) { ShutdownManager.inspectPrivateKey(key) }
+        if (!info.valid) {
+            return context.getString(if (SshKeyText.isPublicKey(text)) R.string.ssh_key_is_public else R.string.ssh_key_invalid)
+        }
+        sshPrivateKey = key
+        sshKeyInfo = info
+        sshKeyError = null
+        sshTestMessage = null
+        return null
+    }
+
     val keyFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -123,15 +146,7 @@ fun AddOrEditDeviceDialog(
                 sshKeyError = context.getString(R.string.ssh_key_read_error)
                 return@launch
             }
-            val info = withContext(Dispatchers.IO) { ShutdownManager.inspectPrivateKey(text) }
-            if (info.valid) {
-                sshPrivateKey = text
-                sshKeyInfo = info
-                sshKeyError = null
-                sshTestMessage = null
-            } else {
-                sshKeyError = context.getString(R.string.ssh_key_invalid)
-            }
+            usePrivateKey(text)?.let { sshKeyError = it }
         }
     }
 
@@ -160,6 +175,23 @@ fun AddOrEditDeviceDialog(
             relayDeviceId = relayDeviceId,
             relayCommand = relayCommand.trim(),
             extraCommands = DeviceCommand.encode(extraCommands)
+        )
+    }
+
+    val protocolChoice = StatusProtocols.resolve(buildDevice())
+    val isUdp = protocolChoice.protocol == StatusProtocol.UDP
+
+    if (showPasteKey) {
+        PasteKeyDialog(
+            error = pasteKeyError,
+            onTextChange = { pasteKeyError = null },
+            onUse = { text ->
+                scope.launch {
+                    pasteKeyError = usePrivateKey(text)
+                    if (pasteKeyError == null) showPasteKey = false
+                }
+            },
+            onDismiss = { showPasteKey = false }
         )
     }
 
@@ -254,13 +286,13 @@ fun AddOrEditDeviceDialog(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = stringResource(if (statusProtocol == "UDP") R.string.connection_check_desc_udp else R.string.connection_check_desc),
+                    text = stringResource(if (isUdp) R.string.connection_check_desc_udp else R.string.connection_check_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("TCP", "UDP").forEach { protocol ->
+                    listOf(StatusProtocols.AUTO, "TCP", "UDP").forEach { protocol ->
                         FilterChip(
                             selected = statusProtocol == protocol,
                             onClick = {
@@ -268,9 +300,21 @@ fun AddOrEditDeviceDialog(
                                 checkResult = null
                             },
                             enabled = !isChecking,
-                            label = { Text(protocol, style = MaterialTheme.typography.labelSmall) }
+                            label = {
+                                Text(
+                                    if (protocol == StatusProtocols.AUTO) stringResource(R.string.protocol_auto) else protocol,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         )
                     }
+                }
+                if (statusProtocol == StatusProtocols.AUTO) {
+                    Text(
+                        text = stringResource(protocolReasonText(protocolChoice.reason)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
 
                 OutlinedTextField(
@@ -279,8 +323,8 @@ fun AddOrEditDeviceDialog(
                         tcpPortText = it.filter { ch -> ch.isDigit() }.take(5)
                         checkResult = null
                     },
-                    label = { Text(stringResource(if (statusProtocol == "UDP") R.string.udp_port_optional else R.string.tcp_port_optional)) },
-                    placeholder = { Text(if (statusProtocol == "UDP") portText else stringResource(R.string.tcp_port_hint)) },
+                    label = { Text(stringResource(if (isUdp) R.string.udp_port_optional else R.string.tcp_port_optional)) },
+                    placeholder = { Text(if (isUdp) portText else stringResource(R.string.tcp_port_hint)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -443,7 +487,7 @@ fun AddOrEditDeviceDialog(
                         onValueChange = { shutdownUsername = it },
                         label = { Text(stringResource(R.string.shutdown_username)) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().fillsUsername { shutdownUsername = it }
                     )
 
                     Text(
@@ -474,6 +518,18 @@ fun AddOrEditDeviceDialog(
                                 if (sshPrivateKey.isBlank()) stringResource(R.string.ssh_key_select)
                                 else stringResource(R.string.ssh_key_change)
                             )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                pasteKeyError = null
+                                showPasteKey = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.ssh_key_paste))
                         }
 
                         val info = sshKeyInfo
@@ -511,7 +567,7 @@ fun AddOrEditDeviceDialog(
                                     )
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().fillsPassword { sshKeyPassphrase = it }
                         )
                     } else {
                         // ŞİFRE GÖSTER / GİZLE (GÖZ İKONLU)
@@ -530,7 +586,7 @@ fun AddOrEditDeviceDialog(
                                     )
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().fillsPassword { shutdownPassword = it }
                         )
                     }
 
@@ -635,7 +691,7 @@ fun AddOrEditDeviceDialog(
                         onValueChange = { shutdownUsername = it },
                         label = { Text("${stringResource(R.string.shutdown_username)} (Opsiyonel)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().fillsUsername { shutdownUsername = it }
                     )
 
                     OutlinedTextField(
@@ -653,7 +709,7 @@ fun AddOrEditDeviceDialog(
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().fillsPassword { shutdownPassword = it }
                     )
                 }
             }
@@ -814,4 +870,12 @@ fun ScanNetworkBottomSheet(
             }
         }
     }
+}
+
+private fun protocolReasonText(reason: ProtocolReason): Int = when (reason) {
+    ProtocolReason.CHOSEN, ProtocolReason.LOCAL_ADDRESS -> R.string.protocol_reason_local
+    ProtocolReason.SSH -> R.string.protocol_reason_ssh
+    ProtocolReason.PORT -> R.string.protocol_reason_port
+    ProtocolReason.WEBHOOK -> R.string.protocol_reason_webhook
+    ProtocolReason.INTERNET_ONLY -> R.string.protocol_reason_internet
 }

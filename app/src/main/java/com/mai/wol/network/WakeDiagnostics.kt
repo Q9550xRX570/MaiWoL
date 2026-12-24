@@ -174,7 +174,7 @@ object WakeDiagnostics {
         return WakeTestResult.NoAnswer
     }
 
-    private fun readPhoneNetwork(context: Context): PhoneNetwork {
+    internal fun readPhoneNetwork(context: Context): PhoneNetwork {
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         val capabilities = manager?.activeNetwork?.let(manager::getNetworkCapabilities)
             ?: return PhoneNetwork(PhoneLink.NONE)
@@ -199,13 +199,13 @@ object WakeDiagnostics {
         }
     }
 
-    private fun isOnSameNetwork(device: DeviceEntity, phone: PhoneNetwork): Boolean {
+    internal fun isOnSameNetwork(device: DeviceEntity, phone: PhoneNetwork): Boolean {
         val local = phone.local ?: return false
         return phone.link == PhoneLink.LAN && !phone.vpn &&
             sameIpv4Subnet(local.address, lanAddress(device), prefixForLanCompare(local.prefixLength))
     }
 
-    private fun lanAddress(device: DeviceEntity): String {
+    internal fun lanAddress(device: DeviceEntity): String {
         val local = device.localIp.trim()
         if (local.isNotEmpty()) return local
         return device.ipAddress.trim().takeIf(::isPrivate).orEmpty()

@@ -154,7 +154,7 @@
     <string name="dns_query_description">Domain and IP resolution tool</string>
     <string name="ping_tool_description">Network latency and packet loss test</string>
     <string name="status_online">Online</string>
-    <string name="status_reachable">Reachable</string>
+    <string name="status_reachable">Reached</string>
     <string name="status_standby">Offline</string>
     <string name="status_unreachable">Unreachable</string>
     <string name="status_checking">Checking...</string>
@@ -248,8 +248,8 @@
     <string name="arm64_recommended">ARM64 v8A recommended</string>
 
     <string name="connection_check">Connection Check</string>
-    <string name="connection_check_desc">On: the computer answered. Off: no answer, but the phone is on the same network, so a wake packet can be sent to it. Unreachable: no answer, and the phone is on another network. With a TCP port only that port is tried. Leave it empty to try the common ones.</string>
-    <string name="connection_check_desc_udp">Reachable: the computer answered over UDP. Unreachable: no answer. A firewall can stay silent while the computer is on; use TCP then.</string>
+    <string name="connection_check_desc">On: Windows, Linux, or another system is running. Off: the system is not running and only ping answers. Unreachable: nothing answers.</string>
+    <string name="connection_check_desc_udp">Reached: something answered at this address. Unreachable: nothing did. This does not show whether the system is running.</string>
     <string name="udp_port_optional">UDP Port (optional, default: WoL port)</string>
     <string name="tcp_port_optional">TCP Port (optional)</string>
     <string name="tcp_port_hint">445, 22, 3389…</string>
@@ -372,4 +372,17 @@
     <string name="tile_sending">Sending…</string>
     <string name="tile_sent">Sent</string>
     <string name="tile_failed">Not sent</string>
+
+    <!-- Status protocol and pasted keys -->
+    <string name="protocol_auto">Automatic</string>
+    <string name="protocol_reason_ssh">Now TCP, because SSH is set up.</string>
+    <string name="protocol_reason_port">Now TCP, because a port is entered.</string>
+    <string name="protocol_reason_webhook">Now TCP, because the webhook runs on this computer.</string>
+    <string name="protocol_reason_local">Now TCP, because it can tell whether the system is running.</string>
+    <string name="protocol_reason_internet">Now UDP, because there is only an internet address and no known port.</string>
+    <string name="ssh_key_paste">Paste Key as Text</string>
+    <string name="ssh_key_paste_desc">Copy the private key, for example from the SSH key entry in Bitwarden, and paste it here.</string>
+    <string name="paste_from_clipboard">Paste from Clipboard</string>
+    <string name="ssh_key_use">Use Key</string>
+    <string name="ssh_key_is_public">This is the public key. The private key is needed here; it starts with -----BEGIN.</string>
 </resources>

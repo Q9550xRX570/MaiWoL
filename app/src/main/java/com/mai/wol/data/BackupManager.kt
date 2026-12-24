@@ -206,7 +206,7 @@ object BackupManager {
                     sshPrivateKey = dObj.optString("sshPrivateKey", ""),
                     sshKeyPassphrase = dObj.optString("sshKeyPassphrase", ""),
                     sshHostKey = dObj.optString("sshHostKey", ""),
-                    statusProtocol = dObj.optString("statusProtocol", "TCP"),
+                    statusProtocol = dObj.optString("statusProtocol", "AUTO"),
                     relayDeviceId = dObj.optLong("relayDeviceId", 0L),
                     relayCommand = dObj.optString("relayCommand", ""),
                     extraCommands = dObj.optString("extraCommands", "")

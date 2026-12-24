@@ -27,10 +27,10 @@ A magic packet is six `0xFF` bytes and the MAC address repeated sixteen times. M
 
 ## Is it on?
 
-Choose TCP or UDP for each computer.
+Each computer is checked over TCP or UDP. The app picks one: TCP when SSH, a port, or a local address is set, and UDP when there is only an internet address. You can choose yourself.
 
-- TCP says on, off, or unreachable. Off means no answer while the phone is on the same network. Enter a port and that port is the check, or leave it empty to try the common ones. On your own network a refused connection also counts as on.
-- UDP says reachable or unreachable. A firewall that stays silent looks unreachable, so TCP is the better choice there.
+- TCP: **on** when an operating system answers, **off** when only ping does, **unreachable** when nothing does. Many computers do not answer ping once they are off, so they show as unreachable.
+- UDP: **reached** when anything answers, otherwise **unreachable**.
 
 One miss does not flip the card. A second miss does. Tapping the badge checks once and shows that result immediately.
 
@@ -40,7 +40,7 @@ After a wake, MaiWoL asks again with the same check. An answer turns the card on
 
 Remote shutdown is off until you turn it on.
 
-- SSH runs the command you write. The default is `shutdown /s /f /t 0`. Password or a key file both work. OpenSSH, PEM, and PuTTY `.ppk` are recognized by their contents, whatever the file extension is. You can test the sign-in without powering the machine off. The server's identity is saved on the first sign-in, and a different server is refused before any password is sent.
+- SSH runs the command you write. The default is `shutdown /s /f /t 0`. Password or a key file both work. Choose the key file or paste the key as text, for example from Bitwarden. OpenSSH, PEM, and PuTTY `.ppk` are recognized by their contents. You can test the sign-in without powering the machine off. The server's identity is saved on the first sign-in, and a different server is refused before any password is sent.
 - HTTP GET and HTTP POST call a URL you provide, for a script or a smart plug. Plain `http://` works for addresses on your own network. Internet addresses need `https://`.
 
 On Wi-Fi at home the app uses the local address. On mobile data it uses the WAN or DDNS address.

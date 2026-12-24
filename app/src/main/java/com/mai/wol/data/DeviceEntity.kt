@@ -29,8 +29,8 @@ data class DeviceEntity(
     val sshKeyPassphrase: String = "",
     // İlk başarılı girişte kaydedilen SSH sunucu anahtarı (hex). Boşsa henüz öğrenilmedi.
     val sshHostKey: String = "",
-    // Durum kontrolü: "TCP" veya "UDP". Port tcpPort alanındadır; UDP'de boşsa WoL portu kullanılır.
-    val statusProtocol: String = "TCP",
+    // Durum kontrolü: "AUTO", "TCP" veya "UDP". Seçimi StatusProtocols yapar. Port tcpPort alanındadır; UDP'de boşsa WoL portu kullanılır.
+    val statusProtocol: String = "AUTO",
     // Dışarıdayken paketi evden gönderecek kayıtlı cihazın id'si. 0 ise kullanılmaz.
     val relayDeviceId: Long = 0,
     // Boşsa hazır betik çalışır. {mac} yerine MAC adresi yazılır.

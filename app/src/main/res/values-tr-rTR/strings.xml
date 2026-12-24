@@ -154,7 +154,7 @@
     <string name="dns_query_description">Domain ve IP çözümleme aracı</string>
     <string name="ping_tool_description">Ağ gecikmesi ve paket kaybı testi</string>
     <string name="status_online">Açık</string>
-    <string name="status_reachable">Ulaşılıyor</string>
+    <string name="status_reachable">Ulaşıldı</string>
     <string name="status_standby">Kapalı</string>
     <string name="status_unreachable">Ulaşılamadı</string>
     <string name="status_checking">Kontrol ediliyor...</string>
@@ -248,8 +248,8 @@
     <string name="arm64_recommended">ARM64 v8A önerilir</string>
 
     <string name="connection_check">Bağlantı Kontrolü</string>
-    <string name="connection_check_desc">Açık: bilgisayar cevap verdi. Kapalı: cevap yok ama telefon aynı ağda, uyandırma paketi gönderilebilir. Ulaşılamadı: cevap yok ve telefon başka bir ağda. TCP portu yazarsan yalnızca o port denenir. Boş bırakırsan yaygın portlar denenir.</string>
-    <string name="connection_check_desc_udp">Ulaşılıyor: bilgisayar UDP üzerinden cevap verdi. Ulaşılamadı: cevap yok. Güvenlik duvarı bilgisayar açıkken de sessiz kalabilir; o durumda TCP kullan.</string>
+    <string name="connection_check_desc">Açık: Windows, Linux veya başka bir sistem çalışıyor. Kapalı: sistem çalışmıyor, yalnızca ping cevap veriyor. Ulaşılamadı: hiçbir şey cevap vermiyor.</string>
+    <string name="connection_check_desc_udp">Ulaşıldı: bu adresten bir cevap geldi. Ulaşılamadı: hiç cevap gelmedi. Sistemin çalışıp çalışmadığını göstermez.</string>
     <string name="udp_port_optional">UDP Portu (isteğe bağlı, varsayılan: WoL portu)</string>
     <string name="tcp_port_optional">TCP Portu (isteğe bağlı)</string>
     <string name="tcp_port_hint">445, 22, 3389…</string>
@@ -372,4 +372,17 @@
     <string name="tile_sending">Gönderiliyor…</string>
     <string name="tile_sent">Gönderildi</string>
     <string name="tile_failed">Gönderilemedi</string>
+
+    <!-- Status protocol and pasted keys -->
+    <string name="protocol_auto">Otomatik</string>
+    <string name="protocol_reason_ssh">Şu an TCP, çünkü SSH ayarlı.</string>
+    <string name="protocol_reason_port">Şu an TCP, çünkü port yazılı.</string>
+    <string name="protocol_reason_webhook">Şu an TCP, çünkü webhook bu bilgisayarda çalışıyor.</string>
+    <string name="protocol_reason_local">Şu an TCP, çünkü sistemin çalışıp çalışmadığını gösterebilir.</string>
+    <string name="protocol_reason_internet">Şu an UDP, çünkü yalnızca internet adresi var ve bilinen bir port yok.</string>
+    <string name="ssh_key_paste">Anahtarı Metin Olarak Yapıştır</string>
+    <string name="ssh_key_paste_desc">Özel anahtarı kopyala, örneğin Bitwarden\'daki SSH anahtarı kaydından, ve buraya yapıştır.</string>
+    <string name="paste_from_clipboard">Panodan Yapıştır</string>
+    <string name="ssh_key_use">Anahtarı Kullan</string>
+    <string name="ssh_key_is_public">Bu, açık (public) anahtar. Burada özel (private) anahtar gerekir; -----BEGIN ile başlar.</string>
 </resources>

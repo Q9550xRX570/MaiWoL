@@ -61,7 +61,7 @@ class DatabaseMigrationTest {
         assertEquals("", device.sshPrivateKey)
         assertEquals("", device.sshKeyPassphrase)
         assertEquals("", device.sshHostKey)
-        assertEquals("TCP", device.statusProtocol)
+        assertEquals("AUTO", device.statusProtocol)
         assertEquals(0L, device.relayDeviceId)
         assertEquals("", device.relayCommand)
         assertEquals("", device.extraCommands)

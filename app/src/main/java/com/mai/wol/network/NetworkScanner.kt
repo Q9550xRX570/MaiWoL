@@ -7,8 +7,12 @@ import com.mai.wol.data.DeviceEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -32,7 +36,7 @@ data class ScannedDevice(
 enum class DeviceStatus {
     CHECKING,
     ONLINE,
-    /** UDP check only: the computer answered, which says nothing about a service running on it. */
+    /** UDP check only: something answered, which says nothing about the state of the computer. */
     REACHABLE,
     STANDBY,
     UNREACHABLE;
@@ -266,66 +270,92 @@ object NetworkScanner {
 
 object DeviceStatusChecker {
 
-    suspend fun checkStatus(context: Context, device: DeviceEntity): StatusResult = withContext(Dispatchers.IO) {
-        val rawLocalIp = device.localIp.trim()
-        val rawWanAddress = device.ipAddress.trim()
-
-        val effectiveLocalIp = when {
-            rawLocalIp.isNotBlank() && !isBroadcastAddress(rawLocalIp) -> rawLocalIp
-            rawWanAddress.isNotBlank() && isPrivateIp(rawWanAddress) && !isBroadcastAddress(rawWanAddress) -> rawWanAddress
-            else -> ""
-        }
-
-        val effectiveWanAddress = when {
-            rawWanAddress.isNotBlank() && !isPrivateIp(rawWanAddress) && !isBroadcastAddress(rawWanAddress) -> rawWanAddress
-            else -> ""
-        }
-
-        val localNet = NetworkScanner.getLocalIpv4(context)
-        val isPhoneOnSameSubnet = localNet != null &&
-            isPrivateIp(localNet.address) &&
-            effectiveLocalIp.isNotBlank() &&
-            sameIpv4Subnet(localNet.address, effectiveLocalIp, prefixForLanCompare(localNet.prefixLength))
-
-        val useUdp = device.statusProtocol.equals("UDP", ignoreCase = true)
-        val useTcp = device.tcpPort in 1..65535
-        val hosts = buildList {
-            if (isPhoneOnSameSubnet) {
-                if (effectiveLocalIp.isNotBlank()) add(effectiveLocalIp)
-                if (effectiveWanAddress.isNotBlank()) add(effectiveWanAddress)
-            } else {
-                if (effectiveWanAddress.isNotBlank()) add(effectiveWanAddress)
-                if (effectiveLocalIp.isNotBlank()) add(effectiveLocalIp)
-            }
-        }.distinct()
-
-        for (host in hosts) {
-            ensureActive()
-            if (useUdp) {
-                val udpPort = if (useTcp) device.tcpPort else device.port
-                if (isUdpReachable(host, udpPort, 800)) {
-                    return@withContext StatusResult(DeviceStatus.REACHABLE)
-                }
-                continue
-            }
-            // On the same network a refusal comes from the computer itself. Over the internet it may be the router.
-            val refusalCounts = isPhoneOnSameSubnet && host == effectiveLocalIp
-            val answered = if (useTcp) {
-                isTcpOpen(host, device.tcpPort, 800, refusalCounts)
-            } else {
-                anyOsPortOpen(host, refusalCounts)
-            }
-            if (answered) {
-                return@withContext StatusResult(DeviceStatus.ONLINE)
-            }
-        }
-
-        if (isPhoneOnSameSubnet && !useUdp) {
-            return@withContext StatusResult(DeviceStatus.STANDBY)
-        }
-
-        return@withContext StatusResult(DeviceStatus.UNREACHABLE)
+    /** What can be asked of an address. Tests replace it. */
+    internal interface Probes {
+        /** An operating system accepted or, where [refusalCounts], refused a connection. */
+        suspend fun systemAnswers(host: String, ports: List<Int>, refusalCounts: Boolean): Boolean
+        suspend fun udpAnswers(host: String, port: Int): Boolean
+        suspend fun pingAnswers(host: String): Boolean
     }
+
+    private data class Target(val host: String, val ports: List<Int>, val refusalCounts: Boolean)
+
+    private val COMMON_PORTS = listOf(445, 22, 3389, 135, 80)
+
+    /**
+     * TCP: ONLINE when an operating system answers, STANDBY when only ping does, UNREACHABLE when
+     * nothing does. UDP: REACHABLE when anything answers, otherwise UNREACHABLE.
+     */
+    suspend fun checkStatus(context: Context, device: DeviceEntity): StatusResult = withContext(Dispatchers.IO) {
+        evaluate(device, WakeDiagnostics.readPhoneNetwork(context), NetworkProbes)
+    }
+
+    /**
+     * Whether the computer has started. Stricter than the badge: a router that answers ping for a
+     * sleeping computer must not end the wait after a wake.
+     */
+    suspend fun hasStarted(context: Context, device: DeviceEntity): Boolean = withContext(Dispatchers.IO) {
+        hasStarted(device, WakeDiagnostics.readPhoneNetwork(context), NetworkProbes)
+    }
+
+    internal suspend fun evaluate(device: DeviceEntity, phone: PhoneNetwork, probes: Probes): StatusResult {
+        val isUdp = StatusProtocols.resolve(device).protocol == StatusProtocol.UDP
+        var onlyPing = false
+        for (target in targets(device, phone)) {
+            currentCoroutineContext().ensureActive()
+            if (isUdp && probes.udpAnswers(target.host, udpPort(device))) return StatusResult(DeviceStatus.REACHABLE)
+            if (probes.systemAnswers(target.host, target.ports, target.refusalCounts)) {
+                return StatusResult(if (isUdp) DeviceStatus.REACHABLE else DeviceStatus.ONLINE)
+            }
+            if (probes.pingAnswers(target.host)) {
+                if (isUdp) return StatusResult(DeviceStatus.REACHABLE)
+                onlyPing = true
+            }
+        }
+        return StatusResult(if (onlyPing) DeviceStatus.STANDBY else DeviceStatus.UNREACHABLE)
+    }
+
+    internal suspend fun hasStarted(device: DeviceEntity, phone: PhoneNetwork, probes: Probes): Boolean {
+        val isUdp = StatusProtocols.resolve(device).protocol == StatusProtocol.UDP
+        return targets(device, phone).any { target ->
+            currentCoroutineContext().ensureActive()
+            probes.systemAnswers(target.host, target.ports, target.refusalCounts) ||
+                (isUdp && target.refusalCounts && probes.udpAnswers(target.host, udpPort(device)))
+        }
+    }
+
+    private fun udpPort(device: DeviceEntity) = if (device.tcpPort in 1..65535) device.tcpPort else device.port
+
+    private fun targets(device: DeviceEntity, phone: PhoneNetwork): List<Target> {
+        val known = StatusProtocols.knownPorts(device)
+        val lan = WakeDiagnostics.lanAddress(device).takeUnless(::isBroadcastAddress).orEmpty()
+        val wan = device.ipAddress.trim().takeUnless { it == lan || isPrivateIp(it) || isBroadcastAddress(it) }.orEmpty()
+        val isHome = WakeDiagnostics.isOnSameNetwork(device, phone)
+
+        // At home or through a VPN a refusal comes from the computer itself. Elsewhere it may be the router.
+        val lanTarget = Target(lan, (known + COMMON_PORTS).distinct(), refusalCounts = isHome || phone.vpn)
+        // Port 80 of an internet address is usually the router's own page.
+        val wanTarget = Target(wan, known.ifEmpty { COMMON_PORTS - 80 }, refusalCounts = false)
+        return when {
+            // Seen from inside, the internet address only leads back to the router.
+            isHome -> listOf(lanTarget)
+            phone.vpn -> listOf(lanTarget, wanTarget)
+            else -> listOf(wanTarget, lanTarget)
+        }.filter { it.host.isNotBlank() }
+    }
+
+    private object NetworkProbes : Probes {
+        override suspend fun systemAnswers(host: String, ports: List<Int>, refusalCounts: Boolean): Boolean =
+            anyTcpAnswers(host, ports, refusalCounts)
+
+        override suspend fun udpAnswers(host: String, port: Int): Boolean = isUdpReachable(host, port, 800)
+
+        override suspend fun pingAnswers(host: String): Boolean = withContext(Dispatchers.IO) {
+            runCatching { InetAddress.getByName(host).isReachable(PING_TIMEOUT_MS) }.getOrDefault(false)
+        }
+    }
+
+    private const val PING_TIMEOUT_MS = 800
 
     internal fun readSshBanner(host: String, port: Int, timeoutMs: Int): Boolean {
         if (host.isBlank() || isBroadcastAddress(host)) return false
@@ -350,13 +380,24 @@ object DeviceStatusChecker {
 
     internal fun isSshBanner(line: String): Boolean = line.trimStart().startsWith("SSH-")
 
-    private suspend fun anyOsPortOpen(host: String, refusalCounts: Boolean): Boolean = withContext(Dispatchers.IO) {
-        val ports = listOf(445, 22, 3389, 135, 80)
-        val jobs = ports.map { port ->
-            async { isTcpOpen(host, port, 500, refusalCounts) }
+    /** Returns on the first answer, so a running computer shows up without waiting for closed ports. */
+    internal suspend fun anyTcpAnswers(host: String, ports: List<Int>, refusalCounts: Boolean): Boolean = coroutineScope {
+        val answers = Channel<Boolean>(ports.size)
+        val checks = ports.map { port ->
+            launch { answers.send(isTcpOpen(host, port, TCP_TIMEOUT_MS, refusalCounts)) }
         }
-        jobs.awaitAll().any { it }
+        var answered = false
+        for (check in checks) {
+            if (answers.receive()) {
+                answered = true
+                break
+            }
+        }
+        checks.forEach { it.cancel() }
+        answered
     }
+
+    private const val TCP_TIMEOUT_MS = 700
 
     /**
      * UDP has no handshake. A reply, or the "port closed" notice a running computer sends back, proves
