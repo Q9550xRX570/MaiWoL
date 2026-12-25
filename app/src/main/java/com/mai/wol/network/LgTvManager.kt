@@ -294,11 +294,10 @@ object LgTvManager {
     }
 
     internal fun registration(clientKey: String, signed: Boolean): String {
-        val permissions = JSONArray(listOf("CONTROL_POWER", "READ_POWER_STATE", "READ_NETWORK_STATE"))
         val manifest = JSONObject()
             .put("manifestVersion", 1)
             .put("appVersion", "1.1")
-            .put("permissions", permissions)
+            .put("permissions", JSONArray(PERMISSIONS))
         if (signed) {
             manifest.put("signed", JSONObject(SIGNED_MANIFEST))
             manifest.put(
@@ -320,6 +319,18 @@ object LgTvManager {
 
     private val OFF_STATES = setOf("Power Off", "Suspend", "Active Standby")
     private val OFF_PROCESSING = listOf("power off", "active standby", "suspend")
+
+    // MaiWoL only needs CONTROL_POWER, READ_POWER_STATE and READ_NETWORK_STATE. The rest is the list
+    // other webOS remotes send, kept whole because TVs are only known to accept it that way.
+    private val PERMISSIONS = listOf(
+        "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CLOSE", "TEST_OPEN", "TEST_PROTECTED", "CONTROL_AUDIO",
+        "CONTROL_DISPLAY", "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_RECORDING",
+        "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_INPUT_TV", "CONTROL_POWER", "CONTROL_TV_SCREEN",
+        "READ_APP_STATUS", "READ_CURRENT_CHANNEL", "READ_INPUT_DEVICE_LIST", "READ_NETWORK_STATE",
+        "READ_RUNNING_APPS", "READ_TV_CHANNEL_LIST", "WRITE_NOTIFICATION_TOAST", "READ_POWER_STATE",
+        "READ_COUNTRY_INFO", "CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD", "READ_INSTALLED_APPS",
+        "READ_SETTINGS"
+    )
 
     // LG's published test manifest. Every third-party webOS remote sends it, and the signature
     // covers this exact content, so nothing in it can be renamed.
