@@ -97,7 +97,7 @@
     <string name="wake_up">Uyandır</string>
     <string name="shutdown">Kapat</string>
     <string name="shutdown_confirm_title">Kapatmayı Onayla</string>
-    <string name="shutdown_confirm_desc">\"%1$s\" bilgisayarına uzaktan kapatma komutu gönderilsin mi?</string>
+    <string name="shutdown_confirm_desc">\"%1$s\" cihazına uzaktan kapatma komutu gönderilsin mi?</string>
     <string name="shutdown_method">Uzaktan Kapatma Yöntemi</string>
     <string name="shutdown_method_none">Kapalı (Kapatma Yapılandırılmadı)</string>
     <string name="shutdown_method_ssh">SSH (Linux / Windows OpenSSH)</string>
@@ -266,4 +266,15 @@
     <string name="ssh_host_key_forget">Kayıtlı kimliği unut</string>
     <string name="ssh_continue_hint">Bu bilgisayarı uzaktan da kapatmak ister misiniz? Aşağıdan SSH seçin.</string>
     <string name="ssh_continue">SSH ile Devam Et</string>
+
+    <string name="shutdown_method_lg_tv">LG TV (webOS)</string>
+    <string name="lg_tv_help">TV açıkken bir kez eşleştirin. Buradan açabilmek için TV ayarlarında mobil cihazla Wi-Fi üzerinden açmaya da izin verin. Menüde \"TV On With Mobile\" ya da \"Mobile TV On\" diye geçebilir.</string>
+    <string name="lg_tv_pair">TV ile Eşleştir</string>
+    <string name="lg_tv_pair_again">Yeniden Eşleştir</string>
+    <string name="lg_tv_accept_on_screen">TV ekranındaki isteği kumandayla onaylayın…</string>
+    <string name="lg_tv_paired">TV ile eşleşti</string>
+    <string name="lg_tv_needs_ip">Önce TV\'nin yerel IP adresini girin.</string>
+    <string name="lg_tv_choose_mac">TV hangisiyle bağlı? Yukarıdaki MAC adresi buna göre değişir.</string>
+    <string name="lg_tv_mac_wifi">Wi-Fi: %1$s</string>
+    <string name="lg_tv_mac_wired">Kablo: %1$s</string>
 </resources>

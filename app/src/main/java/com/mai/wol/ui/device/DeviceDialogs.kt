@@ -24,6 +24,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.DeviceStatusChecker
+import com.mai.wol.network.LgTvManager
+import com.mai.wol.network.LgTvPairing
 import com.mai.wol.network.NetworkScanner
 import com.mai.wol.network.ScannedDevice
 import com.mai.wol.network.ShutdownManager
@@ -75,6 +77,12 @@ fun AddOrEditDeviceDialog(
     var sshKeyInfo by remember { mutableStateOf<SshKeyInfo?>(null) }
     var sshKeyError by remember { mutableStateOf<String?>(null) }
 
+    var tvClientKey by remember { mutableStateOf(deviceToEdit?.tvClientKey ?: "") }
+    var tvCertificate by remember { mutableStateOf(deviceToEdit?.tvCertificate ?: "") }
+    var tvPairing by remember { mutableStateOf<LgTvPairing?>(null) }
+    var tvPairError by remember { mutableStateOf<String?>(null) }
+    var isPairingTv by remember { mutableStateOf(false) }
+
     // Şifre Göster / Gizle State'i
     var isPasswordVisible by remember { mutableStateOf(false) }
 
@@ -88,6 +96,10 @@ fun AddOrEditDeviceDialog(
 
     LaunchedEffect(sshTestMessage) {
         if (sshTestMessage != null) scrollState.animateScrollTo(scrollState.maxValue)
+    }
+
+    LaunchedEffect(isPairingTv, tvPairing, tvPairError) {
+        if (isPairingTv || tvPairing != null || tvPairError != null) scrollState.animateScrollTo(scrollState.maxValue)
     }
 
     LaunchedEffect(Unit) {
@@ -144,7 +156,9 @@ fun AddOrEditDeviceDialog(
             sshAuthType = sshAuthType,
             sshPrivateKey = sshPrivateKey,
             sshKeyPassphrase = sshKeyPassphrase,
-            sshHostKey = sshHostKey
+            sshHostKey = sshHostKey,
+            tvClientKey = tvClientKey,
+            tvCertificate = tvCertificate
         )
     }
 
@@ -284,7 +298,7 @@ fun AddOrEditDeviceDialog(
                     }
                 }
 
-                if (shutdownType != "SSH") {
+                if (shutdownType != "SSH" && shutdownType != LgTvManager.SHUTDOWN_TYPE) {
                     Text(
                         text = stringResource(R.string.ssh_continue_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -330,6 +344,11 @@ fun AddOrEditDeviceDialog(
                         selected = shutdownType == "HTTP_POST",
                         onClick = { shutdownType = "HTTP_POST" },
                         label = { Text(stringResource(R.string.shutdown_method_http_post), style = MaterialTheme.typography.labelSmall) }
+                    )
+                    FilterChip(
+                        selected = shutdownType == LgTvManager.SHUTDOWN_TYPE,
+                        onClick = { shutdownType = LgTvManager.SHUTDOWN_TYPE },
+                        label = { Text(stringResource(R.string.shutdown_method_lg_tv), style = MaterialTheme.typography.labelSmall) }
                     )
                 }
 
@@ -549,6 +568,33 @@ fun AddOrEditDeviceDialog(
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
+                } else if (shutdownType == LgTvManager.SHUTDOWN_TYPE) {
+                    LgTvPairingSection(
+                        isPaired = tvClientKey.isNotBlank(),
+                        isPairing = isPairingTv,
+                        canPair = ip.isNotBlank() || localIp.isNotBlank(),
+                        pairing = tvPairing,
+                        selectedMac = mac,
+                        error = tvPairError,
+                        onMacSelected = { mac = it },
+                        onPair = {
+                            isPairingTv = true
+                            tvPairing = null
+                            tvPairError = null
+                            scope.launch {
+                                LgTvManager.pair(buildDevice()).fold(
+                                    onSuccess = { paired ->
+                                        tvClientKey = paired.clientKey
+                                        tvCertificate = paired.certificate
+                                        tvPairing = paired
+                                        if (mac.isBlank()) mac = paired.wifiMac.ifBlank { paired.wiredMac }
+                                    },
+                                    onFailure = { err -> tvPairError = err.message.orEmpty() }
+                                )
+                                isPairingTv = false
+                            }
+                        }
+                    )
                 }
             }
         },
@@ -595,6 +641,72 @@ fun AddOrEditDeviceDialog(
                 if (name.isBlank()) name = selectedDevice.name
                 showScanSheet = false
             }
+        )
+    }
+}
+
+@Composable
+private fun LgTvPairingSection(
+    isPaired: Boolean,
+    isPairing: Boolean,
+    canPair: Boolean,
+    pairing: LgTvPairing?,
+    selectedMac: String,
+    error: String?,
+    onMacSelected: (String) -> Unit,
+    onPair: () -> Unit
+) {
+    Text(
+        text = stringResource(R.string.lg_tv_help),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    OutlinedButton(
+        onClick = onPair,
+        enabled = canPair && !isPairing,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (isPairing) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(Icons.Default.Tv, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(stringResource(if (isPaired) R.string.lg_tv_pair_again else R.string.lg_tv_pair))
+    }
+
+    val message = when {
+        isPairing -> stringResource(R.string.lg_tv_accept_on_screen)
+        error != null -> error
+        isPaired -> stringResource(R.string.lg_tv_paired)
+        !canPair -> stringResource(R.string.lg_tv_needs_ip)
+        else -> null
+    }
+    if (message != null) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (error != null && !isPairing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+        )
+    }
+
+    // The TV has two network cards and only wakes on the one it is connected with.
+    if (pairing != null && pairing.wifiMac.isNotBlank() && pairing.wiredMac.isNotBlank()) {
+        Text(
+            text = stringResource(R.string.lg_tv_choose_mac),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FilterChip(
+            selected = selectedMac.equals(pairing.wifiMac, ignoreCase = true),
+            onClick = { onMacSelected(pairing.wifiMac) },
+            label = { Text(stringResource(R.string.lg_tv_mac_wifi, pairing.wifiMac), style = MaterialTheme.typography.labelSmall) }
+        )
+        FilterChip(
+            selected = selectedMac.equals(pairing.wiredMac, ignoreCase = true),
+            onClick = { onMacSelected(pairing.wiredMac) },
+            label = { Text(stringResource(R.string.lg_tv_mac_wired, pairing.wiredMac), style = MaterialTheme.typography.labelSmall) }
         )
     }
 }

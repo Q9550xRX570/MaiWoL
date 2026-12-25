@@ -28,5 +28,8 @@ data class DeviceEntity(
     val sshPrivateKey: String = "",
     val sshKeyPassphrase: String = "",
     // İlk başarılı girişte kaydedilen SSH sunucu anahtarı (hex). Boşsa henüz öğrenilmedi.
-    val sshHostKey: String = ""
+    val sshHostKey: String = "",
+    // LG webOS TV eşleşmesi: TV'nin verdiği anahtar ve sertifikasının SHA-256 özeti (hex)
+    val tvClientKey: String = "",
+    val tvCertificate: String = ""
 )

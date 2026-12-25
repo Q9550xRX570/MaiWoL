@@ -117,6 +117,8 @@ dependencies {
     testImplementation("org.apache.sshd:sshd-core:2.14.0")
     testImplementation("net.i2p.crypto:eddsa:0.3.0")
     testImplementation("org.slf4j:slf4j-nop:1.7.36")
+    testImplementation("org.json:json:20240303")
+    testImplementation("org.java-websocket:Java-WebSocket:1.5.7")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

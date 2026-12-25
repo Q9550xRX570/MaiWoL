@@ -14,6 +14,7 @@ Wake a computer from your phone. The magic packet goes from your phone to your n
 - Wake one computer, or every computer in a group.
 - See whether it answered, and why the card says so.
 - Shut it down over SSH or a webhook, only if you set that up.
+- Turn an LG webOS TV on and off.
 - Put the wake button on the home screen, in Quick Settings, on a schedule, or behind a Tasker intent.
 
 The app is a normal Android app: Kotlin, Jetpack Compose, Room. Release builds are about 2 MB.
@@ -36,6 +37,10 @@ Remote shutdown is off until you turn it on.
 
 - SSH runs the command you write. The default is `shutdown /s /f /t 0`. Password or a key file both work. OpenSSH, PEM, and PuTTY `.ppk` are recognized by their contents, whatever the file extension is. You can test the sign-in without powering the machine off. The server's identity is saved on the first sign-in, and a different server is refused before any password is sent.
 - HTTP GET and HTTP POST call a URL you provide, for a script or a smart plug. Plain `http://` works for addresses on your own network. Internet addresses need `https://`.
+
+- LG TV (webOS) turns off an LG television over your home network. Pair once and accept the request on the TV screen. MaiWoL then fills in the MAC address if the field is empty. The TV's certificate is saved while pairing, and a different one is refused before the key is sent.
+
+To turn an LG TV on, MaiWoL sends the same magic packet as for a computer. Allow it in the TV settings first: "Turn on via Wi-Fi", under "TV On With Mobile" or "Mobile TV On" depending on the model.
 
 On Wi-Fi at home the app uses the local address. On mobile data it uses the WAN or DDNS address.
 

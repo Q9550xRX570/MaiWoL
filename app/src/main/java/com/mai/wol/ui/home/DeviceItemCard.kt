@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.DeviceStatus
+import com.mai.wol.network.LgTvManager
 import com.mai.wol.network.StatusResult
 
 import com.mai.wol.R
@@ -63,7 +64,7 @@ fun DeviceItemCard(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Default.Computer,
+                            imageVector = if (device.shutdownType == LgTvManager.SHUTDOWN_TYPE) Icons.Default.Tv else Icons.Default.Computer,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(22.dp)

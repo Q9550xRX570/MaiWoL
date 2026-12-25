@@ -266,4 +266,15 @@
     <string name="ssh_host_key_forget">Forget saved identity</string>
     <string name="ssh_continue_hint">Want to shut this computer down remotely too? Choose SSH below.</string>
     <string name="ssh_continue">Continue with SSH</string>
+
+    <string name="shutdown_method_lg_tv">LG TV (webOS)</string>
+    <string name="lg_tv_help">Pair once while the TV is on. To turn it on from here, also allow \"Turn on via Wi-Fi\" in the TV settings, under \"TV On With Mobile\" or \"Mobile TV On\".</string>
+    <string name="lg_tv_pair">Pair with TV</string>
+    <string name="lg_tv_pair_again">Pair Again</string>
+    <string name="lg_tv_accept_on_screen">Accept the request on the TV screen with the remote…</string>
+    <string name="lg_tv_paired">Paired with the TV</string>
+    <string name="lg_tv_needs_ip">Enter the TV\'s local IP address first.</string>
+    <string name="lg_tv_choose_mac">Which one is the TV connected with? The MAC address above changes to it.</string>
+    <string name="lg_tv_mac_wifi">Wi-Fi: %1$s</string>
+    <string name="lg_tv_mac_wired">Cable: %1$s</string>
 </resources>

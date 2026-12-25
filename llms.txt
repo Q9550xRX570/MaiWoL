@@ -11,6 +11,7 @@ send them back to sleep or shut down via SSH commands or HTTP webhooks.
 
 - Wake-on-LAN: local broadcast or WAN/DDNS unicast, 1–20 packet bursts, SecureOn support
 - Remote shutdown/sleep: SSH command execution or HTTP GET/POST webhooks
+- LG webOS TVs: power off over the local network (SSAP, one-time pairing on the TV screen), power on with a Magic Packet
 - Status polling: ICMP ping plus multi-port service checks, tri-state (online/standby/unreachable)
 - Rootless MAC discovery via the Shizuku API (works around Android 10+ /proc/net/arp restrictions)
 - Device grouping, batch wake, home-screen widgets, and a Quick Settings tile
