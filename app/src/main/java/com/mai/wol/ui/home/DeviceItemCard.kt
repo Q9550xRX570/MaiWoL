@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -315,6 +316,7 @@ fun DeviceStatusBadge(
     result: StatusResult,
     onRefresh: () -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val (bgColor, textColor, text) = when (result.status) {
         DeviceStatus.ONLINE -> Triple(
             Color(0xFF4CAF50).copy(alpha = 0.15f),
@@ -329,8 +331,8 @@ fun DeviceStatusBadge(
         )
 
         DeviceStatus.STANDBY -> Triple(
-            Color(0xFFFFB300).copy(alpha = 0.15f),
-            Color(0xFFE65100),
+            Color(0xFFE53935).copy(alpha = 0.32f),
+            if (isDark) Color(0xFFFFB4AB) else Color(0xFF8E0000),
             stringResource(R.string.status_standby)
         )
 
