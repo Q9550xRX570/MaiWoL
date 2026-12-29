@@ -1,6 +1,6 @@
 MaiWoL wakes a computer from your phone. The magic packet goes from the phone to your network. There is no account, no ad, and no tracker in between.
 
-What's new in 2.2.7: The SSH server's identity is remembered, and a different server is refused before a password is sent. Schedule notifications say when a send failed. Importing a backup and choosing an SSH key work with the app lock on. Slow status checks finish. Encrypted backups work on Android 7.
+What's new in 2.3.0: Turn an LG webOS TV on and off. SSH accepts a pasted private key. Saved passwords and keys are encrypted on the phone. The SSH server's identity is remembered, and a different server is refused before a password is sent. Schedule notifications say when a send failed. Importing a backup and choosing an SSH key work with the app lock on. Slow status checks finish.
 
 What it does:
 • Wake one computer, or every computer in a group
@@ -8,7 +8,8 @@ What it does:
 • Optional SecureOn password
 • Show on, off, or unreachable
 • Shut down over SSH or an HTTP webhook, only if you turn that on
-• Sign in to SSH with a password or a key file, and test it first
+• Sign in to SSH with a password or a private key (pasted or from a file), and test it first
+• Turn an LG webOS TV on and off after pairing once
 • Home screen widgets, a Quick Settings tile, and launcher shortcuts
 • One-shot or weekly alarms that come back after a reboot
 • Tasker, MacroDroid, and adb intents

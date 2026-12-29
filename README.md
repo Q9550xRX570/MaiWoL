@@ -56,7 +56,7 @@ On Wi-Fi at home the app uses the local address. On mobile data it uses the WAN 
 
 Nothing is sent to MaiWoL. There is no tracker SDK and no ad SDK. Sockets open only to addresses you typed.
 
-A PIN or fingerprint can lock the app and the widgets. The PIN is stored as a SHA-256 hash. Card fields can be shown, masked, or hidden. Android backup and device transfer skip the device database and the PIN. Your own export is separate: plain JSON, or a `.maiwol` file encrypted with AES-256-GCM.
+A PIN or fingerprint can lock the app and the widgets. The PIN is stored as a SHA-256 hash. Card fields can be shown, masked, or hidden. Android backup and device transfer skip the device database and the PIN. Shutdown passwords, SSH keys, and the TV pairing key are encrypted in the device database with a key held by Android Keystore. Your own export is separate: plain JSON, which contains those passwords and keys in readable form, or a `.maiwol` file encrypted with AES-256-GCM.
 
 ## Downloads (v2.2.5)
 

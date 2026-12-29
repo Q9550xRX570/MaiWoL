@@ -1,6 +1,7 @@
 package com.mai.wol.network
 
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.data.SecretCipher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
@@ -77,6 +78,7 @@ object LgTvManager {
         if (device.tvClientKey.isBlank()) {
             return Result.failure(LgTvException("TV henüz eşleştirilmedi. Cihazı düzenleyip \"TV ile Eşleştir\"e dokunun."))
         }
+        if (SecretCipher.isEncrypted(device.tvClientKey)) return Result.failure(SecretUnreadableException())
         return onEachHost(device) { address ->
             withConnection(address, device.tvCertificate, ports) { connection, _ ->
                 register(connection, device.tvClientKey, mayPrompt = false)
@@ -102,7 +104,7 @@ object LgTvManager {
 
     internal suspend fun isScreenOn(device: DeviceEntity, host: String, ports: Ports): Boolean? {
         val key = device.tvClientKey
-        if (key.isBlank() || key in rejectedKeys) return null
+        if (key.isBlank() || SecretCipher.isEncrypted(key) || key in rejectedKeys) return null
         return onEachHost(device.copy(localIp = host, ipAddress = "")) { address ->
             withConnection(address, device.tvCertificate, ports) { connection, _ ->
                 register(connection, key, mayPrompt = false)

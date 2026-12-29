@@ -6,6 +6,7 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.Session
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.data.SecretCipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -31,6 +32,10 @@ data class SshKeyInfo(
     val encrypted: Boolean,
     val problem: SshKeyProblem = if (valid) SshKeyProblem.NONE else SshKeyProblem.INVALID
 )
+
+/** Telefonun anahtar deposu kayıtlı değeri artık açamıyor. Şifreli hali karşı tarafa asla gönderilmez. */
+internal class SecretUnreadableException :
+    Exception("Bu telefon kayıtlı parolayı veya anahtarı artık okuyamıyor. Cihazı düzenleyip yeniden girin.")
 
 object ShutdownManager {
 
@@ -109,6 +114,9 @@ object ShutdownManager {
         if (username.isBlank()) {
             return Result.failure(Exception("SSH Kullanıcı adı boş bırakılamaz."))
         }
+        val usedSecrets = if (useKey) listOf(device.sshPrivateKey, device.sshKeyPassphrase) else listOf(device.shutdownPassword)
+        if (usedSecrets.any(SecretCipher::isEncrypted)) return Result.failure(SecretUnreadableException())
+
         val keyBytes = if (useKey) {
             val material = SshKeyText.extract(device.sshPrivateKey)
             if (material.isBlank()) {
@@ -250,6 +258,10 @@ object ShutdownManager {
         val urlStr = device.shutdownHttpUrl.trim()
         if (urlStr.isBlank()) {
             return Result.failure(Exception("HTTP Webhook URL adresi belirtilmedi."))
+        }
+
+        if (device.shutdownUsername.isNotBlank() && SecretCipher.isEncrypted(device.shutdownPassword)) {
+            return Result.failure(SecretUnreadableException())
         }
 
         var connection: HttpURLConnection? = null

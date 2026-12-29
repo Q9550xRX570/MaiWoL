@@ -1,0 +1,1 @@
+Yeni: LG webOS TV'yi açma ve kapatma. SSH özel anahtarı yapıştırılabilir. Kayıtlı şifre ve anahtarlar telefonda şifrelenir. SSH sunucusunun kimliği hatırlanır; farklı bir sunucu, şifre gönderilmeden reddedilir. Zamanlama bildirimi gönderim başarısızsa bunu söyler. Uygulama kilidi açıkken yedek içe aktarma ve SSH anahtarı seçme çalışır. Yavaş durum kontrolleri tamamlanır.
