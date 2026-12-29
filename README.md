@@ -35,9 +35,8 @@ After a wake, MaiWoL asks again with the same check. An answer turns the card on
 
 Remote shutdown is off until you turn it on.
 
-- SSH runs the command you write. The default is `shutdown /s /f /t 0`. Password or a key file both work. OpenSSH, PEM, and PuTTY `.ppk` are recognized by their contents, whatever the file extension is. You can test the sign-in without powering the machine off. The server's identity is saved on the first sign-in, and a different server is refused before any password is sent.
+- SSH runs the command you write. The default is `shutdown /s /f /t 0`. Password works, and so does a private key: paste the text that starts with `-----BEGIN`, or choose a file. Phones without DocumentsUI can still sign in with the pasted text. OpenSSH, PEM, and PuTTY `.ppk` are recognized by their contents. You can test the sign-in without powering the machine off. The server's identity is saved on the first sign-in, and a different server is refused before any password is sent.
 - HTTP GET and HTTP POST call a URL you provide, for a script or a smart plug. Plain `http://` works for addresses on your own network. Internet addresses need `https://`.
-
 - LG TV (webOS) turns off an LG television over your home network. Pair once and accept the request on the TV screen. MaiWoL then fills in the MAC address if the field is empty. The TV's certificate is saved while pairing, and a different one is refused before the key is sent.
 
 To turn an LG TV on, MaiWoL sends the same magic packet as for a computer. Allow it in the TV settings first: "Turn on via Wi-Fi", under "TV On With Mobile" or "Mobile TV On" depending on the model.

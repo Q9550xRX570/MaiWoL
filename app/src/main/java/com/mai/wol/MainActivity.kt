@@ -276,6 +276,10 @@ class MainActivity : ComponentActivity() {
         filePickerOpenedAt = SystemClock.elapsedRealtime()
     }
 
+    fun onFilePickerNotOpened() {
+        filePickerOpenedAt = 0L
+    }
+
     override fun onStart() {
         super.onStart()
         if (filePickerOpenedAt == 0L) return
