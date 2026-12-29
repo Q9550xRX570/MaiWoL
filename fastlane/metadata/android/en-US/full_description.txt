@@ -1,6 +1,6 @@
 MaiWoL wakes a computer from your phone. The magic packet goes from the phone to your network. There is no account, no ad, and no tracker in between.
 
-What's new in 2.2.5: The card says on, off, or unreachable. The packet count you choose is sent on the local network, and the same count is sent to the WAN or DDNS address when one is saved. The version line reads 16 October Edition.
+What's new in 2.2.7: The SSH server's identity is remembered, and a different server is refused before a password is sent. Schedule notifications say when a send failed. Importing a backup and choosing an SSH key work with the app lock on. Slow status checks finish. Encrypted backups work on Android 7.
 
 What it does:
 • Wake one computer, or every computer in a group

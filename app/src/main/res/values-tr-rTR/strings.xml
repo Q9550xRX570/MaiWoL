@@ -179,7 +179,7 @@
     <string name="guide_adb_command">ADB Test Komutu</string>
     <string name="copied">Panoya kopyalandı</string>
     <string name="scheduled_notification_title">Zamanlanmış Uyandırma</string>
-    <string name="scheduled_notification_text">%1$s cihazı belirlenen saatte başarıyla uyandırıldı.</string>
+    <string name="scheduled_notification_text">%1$s cihazına uyandırma paketi gönderildi.</string>
     <string name="wake_notification_failed">%1$s cihazına uyandırma paketi gönderilemedi: %2$s</string>
     <string name="wake_timed_out">gönderim bitmeden süre doldu</string>
     <string name="internal_automation">Dahili Otomasyon</string>
@@ -268,4 +268,7 @@
     <string name="ssh_host_key_forget">Kayıtlı kimliği unut</string>
     <string name="ssh_continue_hint">Bu bilgisayarı uzaktan da kapatmak ister misiniz? Aşağıdan SSH seçin.</string>
     <string name="ssh_continue">SSH ile Devam Et</string>
+    <string name="schedule_time_in_past">Bu zaman geçmişte kaldı. Daha ileri bir zaman seç.</string>
+    <string name="exact_alarm_notice">Kesin alarm izni verilmezse Android zamanlamaları birkaç dakika geç çalıştırabilir.</string>
+    <string name="exact_alarm_allow">Kesin alarma izin ver</string>
 </resources>

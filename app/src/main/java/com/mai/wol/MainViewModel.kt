@@ -3,6 +3,7 @@ package com.mai.wol
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -364,6 +365,10 @@ class MainViewModel(
     }
 
     fun toggleSchedule(context: Context, schedule: ScheduleEntity, isEnabled: Boolean) {
+        if (isEnabled && AlarmScheduler.isExpired(schedule)) {
+            Toast.makeText(context, context.getString(R.string.schedule_time_in_past), Toast.LENGTH_LONG).show()
+            return
+        }
         viewModelScope.launch {
             val updated = schedule.copy(isEnabled = isEnabled)
             scheduleDao.updateSchedule(updated)

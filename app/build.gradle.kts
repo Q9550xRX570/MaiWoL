@@ -7,32 +7,40 @@ plugins {
 
 android {
     namespace = "com.mai.wol"
-    compileSdk = 35
+    compileSdk = 36
 
-    val appVersionName = "2.2.5"
-    val octoberEdition = "16 October Edition"
-    val ekimEdition = "16 Ekim Edition"
+    val appVersionName = "2.2.7"
+    val englishEdition = "29 December Edition"
+    val turkishEdition = "29 Aralık Edition"
 
     defaultConfig {
         applicationId = "com.mai.wol"
 
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
 
-        versionCode = 11
+        versionCode = 13
         versionName = appVersionName
-        resValue("string", "version_edition", "v$appVersionName $octoberEdition")
-        resValue("string", "version_edition_tr", "v$appVersionName $ekimEdition")
+        resValue("string", "version_edition", "v$appVersionName $englishEdition")
+        resValue("string", "version_edition_tr", "v$appVersionName $turkishEdition")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     splits {
         abi {
-            isEnable = true
+            // APK bölme, Play için üretilen AAB derlemesini bozar. Play cihaza göre bölmeyi kendisi yapar.
+            isEnable = gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
+        }
+    }
+
+    bundle {
+        // Dil uygulama içinden seçiliyor; Play yalnızca telefonun dilini indirirse seçim çalışmaz.
+        language {
+            enableSplit = false
         }
     }
 

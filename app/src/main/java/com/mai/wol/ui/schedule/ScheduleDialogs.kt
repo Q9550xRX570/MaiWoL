@@ -2,8 +2,12 @@ package com.mai.wol.ui.schedule
 
 import android.Manifest
 import android.app.DatePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
@@ -27,6 +31,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.mai.wol.automation.AlarmScheduler
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.data.ScheduleEntity
@@ -57,6 +64,47 @@ private fun RequestNotificationPermission(needed: Boolean) {
         if (needed && !granted) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
+
+/** Android 14+ kesin alarm iznini kapalı verir. İzin yoksa alarm çalar ama gecikebilir. */
+@Composable
+private fun ExactAlarmNotice() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var allowed by remember { mutableStateOf(AlarmScheduler.canScheduleExact(context)) }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            allowed = AlarmScheduler.canScheduleExact(context)
+        }
+    }
+    if (allowed) return
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.exact_alarm_notice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TextButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                    )
+                }
+            }
+        ) {
+            Text(stringResource(R.string.exact_alarm_allow))
+        }
+    }
+}
+
+private fun oneTimeMillis(day: Calendar, hour: Int, minute: Int): Long =
+    (day.clone() as Calendar).apply {
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 
 @Composable
 fun AllSchedulesOverviewDialog(
@@ -99,6 +147,7 @@ fun AllSchedulesOverviewDialog(
                     .heightIn(max = 440.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (schedules.any { it.isEnabled }) ExactAlarmNotice()
                 if (devices.isEmpty()) {
                     Text(
                         text = stringResource(R.string.no_devices_for_schedule),
@@ -413,6 +462,7 @@ fun DeviceSchedulesDialog(
                     .heightIn(max = 380.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (schedules.any { it.isEnabled }) ExactAlarmNotice()
                 if (schedules.isEmpty()) {
                     Column(
                         modifier = Modifier
@@ -785,11 +835,10 @@ fun AddOrEditScheduleDialog(
                     val m = minuteText.toIntOrNull()?.coerceIn(0, 59) ?: 0
 
                     val schedule = if (isOneTime) {
-                        val oneTimeCal = (targetCalendar.clone() as Calendar).apply {
-                            set(Calendar.HOUR_OF_DAY, h)
-                            set(Calendar.MINUTE, m)
-                            set(Calendar.SECOND, 0)
-                            set(Calendar.MILLISECOND, 0)
+                        val millis = oneTimeMillis(targetCalendar, h, m)
+                        if (millis <= System.currentTimeMillis()) {
+                            Toast.makeText(context, context.getString(R.string.schedule_time_in_past), Toast.LENGTH_LONG).show()
+                            return@TextButton
                         }
                         ScheduleEntity(
                             id = scheduleToEdit?.id ?: 0L,
@@ -797,7 +846,7 @@ fun AddOrEditScheduleDialog(
                             hour = h,
                             minute = m,
                             isOneTime = true,
-                            targetDateMillis = oneTimeCal.timeInMillis,
+                            targetDateMillis = millis,
                             isEnabled = scheduleToEdit?.isEnabled ?: true
                         )
                     } else {

@@ -1,0 +1,1 @@
+The SSH server's identity is remembered, and a different server is refused before a password is sent. Schedule notifications say when a send failed. Importing a backup and choosing an SSH key work with the app lock on. Slow status checks finish. Encrypted backups work on Android 7.
