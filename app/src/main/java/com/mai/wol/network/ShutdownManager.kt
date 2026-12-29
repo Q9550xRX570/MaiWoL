@@ -41,6 +41,7 @@ object ShutdownManager {
             "SSH" -> executeSshShutdown(device, onHostKeyLearned)
             "HTTP_GET" -> executeHttpShutdown(device, "GET")
             "HTTP_POST" -> executeHttpShutdown(device, "POST")
+            LgTvManager.SHUTDOWN_TYPE -> LgTvManager.powerOff(device)
             else -> Result.failure(Exception("Kapatma yöntemi yapılandırılmamış."))
         }
     }

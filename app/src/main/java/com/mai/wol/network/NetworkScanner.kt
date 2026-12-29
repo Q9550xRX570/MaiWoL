@@ -291,10 +291,10 @@ object DeviceStatusChecker {
 
         for (host in hosts) {
             ensureActive()
-            val answered = if (useTcp) {
-                isTcpOpen(host, device.tcpPort, 800)
-            } else {
-                anyOsPortOpen(host)
+            val answered = when {
+                useTcp -> isTcpOpen(host, device.tcpPort, 800)
+                device.shutdownType == LgTvManager.SHUTDOWN_TYPE -> isLgTvOn(device, host)
+                else -> anyOsPortOpen(host)
             }
             if (answered) {
                 return@withContext StatusResult(DeviceStatus.ONLINE)
@@ -330,6 +330,10 @@ object DeviceStatusChecker {
     }
 
     internal fun isSshBanner(line: String): Boolean = line.trimStart().startsWith("SSH-")
+
+    // With Quick Start+ a TV in standby keeps its port open, so an open port alone is not "on".
+    private suspend fun isLgTvOn(device: DeviceEntity, host: String): Boolean =
+        LgTvManager.isListening(host, 800) && LgTvManager.isScreenOn(device, host) != false
 
     private suspend fun anyOsPortOpen(host: String): Boolean = withContext(Dispatchers.IO) {
         val ports = listOf(445, 22, 3389, 135, 80)

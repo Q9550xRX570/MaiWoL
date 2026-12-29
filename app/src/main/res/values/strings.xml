@@ -271,4 +271,15 @@
     <string name="schedule_time_in_past">This time is in the past. Pick a later one.</string>
     <string name="exact_alarm_notice">Android may run schedules a few minutes late unless exact alarms are allowed.</string>
     <string name="exact_alarm_allow">Allow exact alarms</string>
+
+    <string name="shutdown_method_lg_tv">LG TV (webOS)</string>
+    <string name="lg_tv_help">Pair once while the TV is on. To turn it on from here, also allow \"Turn on via Wi-Fi\" in the TV settings, under \"TV On With Mobile\" or \"Mobile TV On\".</string>
+    <string name="lg_tv_pair">Pair with TV</string>
+    <string name="lg_tv_pair_again">Pair Again</string>
+    <string name="lg_tv_accept_on_screen">Accept the request on the TV screen with the remote…</string>
+    <string name="lg_tv_paired">Paired with the TV</string>
+    <string name="lg_tv_needs_ip">Enter the TV\'s local IP address first.</string>
+    <string name="lg_tv_choose_mac">Which one is the TV connected with? The MAC address above changes to it.</string>
+    <string name="lg_tv_mac_wifi">Wi-Fi: %1$s</string>
+    <string name="lg_tv_mac_wired">Cable: %1$s</string>
 </resources>
