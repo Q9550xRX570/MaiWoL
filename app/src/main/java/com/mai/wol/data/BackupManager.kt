@@ -3,11 +3,16 @@ package com.mai.wol.data
 import android.content.Context
 import android.net.Uri
 import android.util.Base64
+import org.bouncycastle.crypto.PBEParametersGenerator
+import org.bouncycastle.crypto.digests.SHA256Digest
+import org.bouncycastle.crypto.generators.PKCS5S2ParametersGenerator
+import org.bouncycastle.crypto.params.KeyParameter
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.security.NoSuchAlgorithmException
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,6 +33,20 @@ object BackupManager {
     private const val ITERATION_COUNT = 10000
     private const val KEY_LENGTH = 256
     private const val GCM_TAG_LENGTH = 128
+
+    private fun deriveKey(pin: String, salt: ByteArray): ByteArray = try {
+        val spec = PBEKeySpec(pin.toCharArray(), salt, ITERATION_COUNT, KEY_LENGTH)
+        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+    } catch (_: NoSuchAlgorithmException) {
+        deriveKeyWithoutProvider(pin, salt)
+    }
+
+    /** Android 7'de sistemde PBKDF2WithHmacSHA256 yok. Aynı anahtarı üretir, yedekler sürümler arasında uyumludur. */
+    internal fun deriveKeyWithoutProvider(pin: String, salt: ByteArray): ByteArray {
+        val generator = PKCS5S2ParametersGenerator(SHA256Digest())
+        generator.init(PBEParametersGenerator.PKCS5PasswordToUTF8Bytes(pin.toCharArray()), salt, ITERATION_COUNT)
+        return (generator.generateDerivedParameters(KEY_LENGTH) as KeyParameter).key
+    }
 
     fun exportBackupToJson(
         devices: List<DeviceEntity>,
@@ -89,9 +108,7 @@ object BackupManager {
         val salt = ByteArray(16).apply { SecureRandom().nextBytes(this) }
         val iv = ByteArray(12).apply { SecureRandom().nextBytes(this) }
 
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val spec = PBEKeySpec(pin.toCharArray(), salt, ITERATION_COUNT, KEY_LENGTH)
-        val secretKey = SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
+        val secretKey = SecretKeySpec(deriveKey(pin, salt), "AES")
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH, iv))
@@ -125,9 +142,7 @@ object BackupManager {
             val iv = Base64.decode(root.getString("iv"), Base64.NO_WRAP)
             val ciphertext = Base64.decode(root.getString("ciphertext"), Base64.NO_WRAP)
 
-            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            val spec = PBEKeySpec(pin.toCharArray(), salt, ITERATION_COUNT, KEY_LENGTH)
-            val secretKey = SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
+            val secretKey = SecretKeySpec(deriveKey(pin, salt), "AES")
 
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH, iv))

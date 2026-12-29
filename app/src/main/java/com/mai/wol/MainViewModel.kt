@@ -251,6 +251,9 @@ class MainViewModel(
     fun updateDevice(device: DeviceEntity) {
         viewModelScope.launch {
             deviceDao.updateDevice(device)
+            // Eski adresle süren kontrolün sonucu artık geçersiz.
+            statusJobs.remove(device.id)?.cancel()
+            statusMisses.remove(device.id)
             if (device.groupName.isNotBlank()) {
                 addGroup(device.groupName)
             }
@@ -285,6 +288,8 @@ class MainViewModel(
 
     private fun startStatusCheck(context: Context, device: DeviceEntity, replace: Boolean) {
         if (!replace && device.id in wakeWatches) return
+        // Süren kontrol bitmeden yenisi başlatılırsa yavaş kontroller hiç sonuç veremez.
+        if (!replace && statusJobs[device.id]?.isActive == true) return
         if (replace) wakeWatches.remove(device.id)
         statusJobs[device.id]?.cancel()
         statusJobs[device.id] = viewModelScope.launch {

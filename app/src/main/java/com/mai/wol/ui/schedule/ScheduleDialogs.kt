@@ -1,6 +1,11 @@
 package com.mai.wol.ui.schedule
 
+import android.Manifest
 import android.app.DatePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -28,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.core.content.ContextCompat
 import com.mai.wol.automation.AlarmScheduler
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.data.ScheduleEntity
@@ -39,6 +45,19 @@ import java.util.Locale
 import com.mai.wol.R
 import com.mai.wol.MainViewModel
 
+/** Android 13+ zamanlama bildirimlerini izin verilmeden göstermez. Etkin bir zamanlama varken izin istenir. */
+@Composable
+private fun RequestNotificationPermission(needed: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(needed) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (needed && !granted) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
 @Composable
 fun AllSchedulesOverviewDialog(
     viewModel: MainViewModel,
@@ -47,6 +66,7 @@ fun AllSchedulesOverviewDialog(
     val context = LocalContext.current
     val schedules by viewModel.allSchedules.collectAsState()
     val devices by viewModel.devices.collectAsState()
+    RequestNotificationPermission(needed = schedules.any { it.isEnabled })
 
     var showAddOrEditScheduleSheet by remember { mutableStateOf(false) }
     var scheduleToEdit by remember { mutableStateOf<ScheduleEntity?>(null) }
@@ -363,6 +383,7 @@ fun DeviceSchedulesDialog(
 ) {
     val context = LocalContext.current
     val schedules by viewModel.getSchedulesForDevice(device.id).collectAsState(initial = emptyList())
+    RequestNotificationPermission(needed = schedules.any { it.isEnabled })
     var showAddOrEditScheduleSheet by remember { mutableStateOf(false) }
     var scheduleToEdit by remember { mutableStateOf<ScheduleEntity?>(null) }
     var scheduleToDelete by remember { mutableStateOf<ScheduleEntity?>(null) }

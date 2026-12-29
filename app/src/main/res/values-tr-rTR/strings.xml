@@ -180,6 +180,8 @@
     <string name="copied">Panoya kopyalandı</string>
     <string name="scheduled_notification_title">Zamanlanmış Uyandırma</string>
     <string name="scheduled_notification_text">%1$s cihazı belirlenen saatte başarıyla uyandırıldı.</string>
+    <string name="wake_notification_failed">%1$s cihazına uyandırma paketi gönderilemedi: %2$s</string>
+    <string name="wake_timed_out">gönderim bitmeden süre doldu</string>
     <string name="internal_automation">Dahili Otomasyon</string>
     <string name="internal_automation_desc">Zamanlanmış otomatik uyandırma görevleri</string>
     <string name="schedule_type">Zamanlama Türü</string>

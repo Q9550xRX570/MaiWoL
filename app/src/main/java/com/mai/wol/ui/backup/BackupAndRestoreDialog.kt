@@ -21,6 +21,7 @@ import com.mai.wol.data.BackupManager
 import kotlinx.coroutines.launch
 
 import com.mai.wol.R
+import com.mai.wol.MainActivity
 import com.mai.wol.MainViewModel
 
 @Composable
@@ -107,7 +108,10 @@ fun BackupAndRestoreDialog(
                 }
 
                 OutlinedButton(
-                    onClick = { importLauncher.launch(arrayOf("*/*")) },
+                    onClick = {
+                        (context as? MainActivity)?.onFilePickerOpening()
+                        importLauncher.launch(arrayOf("*/*"))
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.medium
                 ) {
@@ -222,6 +226,7 @@ fun BackupAndRestoreDialog(
                         }
                         showExportOptionsDialog = false
                         val fileName = BackupManager.generateBackupFileName()
+                        (context as? MainActivity)?.onFilePickerOpening()
                         exportLauncher.launch(fileName)
                     }
                 ) {

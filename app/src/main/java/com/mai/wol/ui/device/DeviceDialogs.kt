@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+import com.mai.wol.MainActivity
 import com.mai.wol.R
 
 private const val MAX_KEY_FILE_BYTES = 64 * 1024
@@ -361,7 +362,10 @@ fun AddOrEditDeviceDialog(
 
                     if (sshAuthType == "KEY") {
                         OutlinedButton(
-                            onClick = { keyFileLauncher.launch(arrayOf("*/*")) },
+                            onClick = {
+                                (context as? MainActivity)?.onFilePickerOpening()
+                                keyFileLauncher.launch(arrayOf("*/*"))
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))

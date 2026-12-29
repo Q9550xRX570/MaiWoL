@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -45,9 +46,14 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val SHIZUKU_REQ_CODE = 1001
+        private const val FILE_PICKER_GRACE_MS = 2 * 60 * 1000L
     }
 
     val isAppUnlocked = mutableStateOf(true)
+
+    // Uygulamanın kendi açtığı dosya seçicinin açılış zamanı. 0: açık seçici yok.
+    private var filePickerOpenedAt = 0L
+
     private var pendingImportData = mutableStateOf<BackupData?>(null)
     private var pendingEncryptedRawJson = mutableStateOf<String?>(null)
 
@@ -259,13 +265,30 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         val prefs = getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("app_lock_enabled", false)) {
+        // Dosya seçici açıkken kilitlemek ekrandaki formu ve seçilen dosyayı siler. Süreyi onStart denetler.
+        if (prefs.getBoolean("app_lock_enabled", false) && filePickerOpenedAt == 0L) {
+            isAppUnlocked.value = false
+        }
+    }
+
+    /** Dosya seçici açılmadan hemen önce çağrılır; dönüşte kısa bir süre PIN sorulmaz. */
+    fun onFilePickerOpening() {
+        filePickerOpenedAt = SystemClock.elapsedRealtime()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (filePickerOpenedAt == 0L) return
+        val prefs = getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
+        val expired = SystemClock.elapsedRealtime() - filePickerOpenedAt > FILE_PICKER_GRACE_MS
+        if (expired && prefs.getBoolean("app_lock_enabled", false)) {
             isAppUnlocked.value = false
         }
     }
 
     override fun onResume() {
         super.onResume()
+        filePickerOpenedAt = 0L
         val prefs = getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
         val isAppLockEnabled = prefs.getBoolean("app_lock_enabled", false)
         updateWindowSecurity(isAppLockEnabled)

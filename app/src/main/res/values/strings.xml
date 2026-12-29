@@ -180,6 +180,8 @@
     <string name="copied">Copied to clipboard</string>
     <string name="scheduled_notification_title">Scheduled WoL</string>
     <string name="scheduled_notification_text">Magic packet sent to %1$s at scheduled time.</string>
+    <string name="wake_notification_failed">Could not send the magic packet to %1$s: %2$s</string>
+    <string name="wake_timed_out">timed out before sending finished</string>
     <string name="internal_automation">Internal Automation</string>
     <string name="internal_automation_desc">Scheduled automatic wake-up tasks</string>
     <string name="schedule_type">Schedule Type</string>
