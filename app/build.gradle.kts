@@ -9,7 +9,7 @@ android {
     namespace = "com.mai.wol"
     compileSdk = 36
 
-    val appVersionName = "2.3.1"
+    val appVersionName = "2.3.0"
     val englishEdition = "29 December Edition"
     val turkishEdition = "29 Aralık Edition"
 
