@@ -3,6 +3,7 @@ package com.mai.wol.network
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.mai.wol.data.DeviceEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -167,6 +168,36 @@ object NetworkScanner {
         }
 
         return@withContext foundDevices
+    }
+
+    /** Taramayı kullanıcı sormadan başlatmak yalnızca ev ağında uygundur, operatör ağında değil. */
+    fun isOnHomeNetwork(context: Context): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork ?: return false) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+
+    /** Yalnızca LG TV'lerin kumanda portunu açık tutan cihazları döndürür. */
+    suspend fun scanLgTvs(context: Context): List<ScannedDevice> = withContext(Dispatchers.IO) {
+        val local = getLocalIpv4(context) ?: return@withContext emptyList()
+        val hosts = ipv4HostsInPrefix(local.address, local.prefixLength.coerceAtLeast(24))
+        val limit = Semaphore(64)
+
+        suspend fun scan(isTv: suspend (String) -> Boolean) = hosts.map { ip ->
+            async {
+                limit.withPermit {
+                    if (!isTv(ip)) return@withPermit null
+                    val hostName = resolveHostName(ip)
+                    ScannedDevice(name = if (hostName.isBlank() || hostName == ip) "TV ($ip)" else hostName, ip = ip)
+                }
+            }
+        }.awaitAll().filterNotNull()
+
+        // İlk turda ağdaki cihazların adresleri henüz bilinmediği için bazı cevaplar kaybolur.
+        // 1 saniyeden uzun süre, kaybolan bağlantı isteğinin bir kez yinelenmesine yeter.
+        scan { LgTvManager.isListeningSecurely(it, 1200) }
+            .ifEmpty { scan { LgTvManager.isListening(it, 1200) } }
     }
 
     private fun getArpTableWithShizuku(): Map<String, String> {

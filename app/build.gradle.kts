@@ -9,7 +9,7 @@ android {
     namespace = "com.mai.wol"
     compileSdk = 36
 
-    val appVersionName = "2.3.0"
+    val appVersionName = "2.3.1"
     val englishEdition = "29 December Edition"
     val turkishEdition = "29 Aralık Edition"
 
@@ -19,7 +19,7 @@ android {
         minSdk = 24
         targetSdk = 36
 
-        versionCode = 14
+        versionCode = 15
         versionName = appVersionName
         resValue("string", "version_edition", "v$appVersionName $englishEdition")
         resValue("string", "version_edition_tr", "v$appVersionName $turkishEdition")

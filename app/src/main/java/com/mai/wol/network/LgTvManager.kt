@@ -113,6 +113,10 @@ object LgTvManager {
         }.getOrNull()
     }
 
+    /** For the network scan: only the TLS port, which all but the oldest TVs have. */
+    internal suspend fun isListeningSecurely(host: String, timeoutMs: Int): Boolean =
+        DeviceStatusChecker.isTcpOpen(host, Ports().secure, timeoutMs)
+
     /** True if the TV's control port is open. It says nothing about the screen. */
     internal suspend fun isListening(host: String, timeoutMs: Int): Boolean {
         val ports = Ports()

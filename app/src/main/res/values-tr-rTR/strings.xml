@@ -291,4 +291,18 @@
     <string name="lg_tv_choose_mac">TV hangisiyle bağlı? Yukarıdaki MAC adresi buna göre değişir.</string>
     <string name="lg_tv_mac_wifi">Wi-Fi: %1$s</string>
     <string name="lg_tv_mac_wired">Kablo: %1$s</string>
+
+    <string name="device_type_title">Ne ekliyorsun?</string>
+    <string name="device_type_computer">Bilgisayar</string>
+    <string name="device_type_computer_desc">Ya da Wake-on-LAN ile açılan başka bir cihaz</string>
+    <string name="device_type_tv">Televizyon</string>
+    <string name="device_type_tv_desc">LG webOS. Bir kez eşleştir, sonra aç ve kapat.</string>
+    <string name="add_tv">TV Ekle</string>
+    <string name="tv_default_name">TV</string>
+    <string name="lg_tv_ip">TV\'nin IP adresi</string>
+    <string name="lg_tv_mac_filled">Eşleştirince kendiliğinden dolar</string>
+    <string name="lg_tv_find">TV Ara</string>
+    <string name="lg_tv_scan_title">Ağdaki LG TV\'ler</string>
+    <string name="lg_tv_none_found">LG TV bulunamadı. TV\'yi aç ve telefonu aynı Wi-Fi\'ye bağla.</string>
+    <string name="show_all_settings">Tüm ayarları göster</string>
 </resources>

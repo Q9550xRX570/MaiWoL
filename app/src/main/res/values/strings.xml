@@ -291,4 +291,18 @@
     <string name="lg_tv_choose_mac">Which one is the TV connected with? The MAC address above changes to it.</string>
     <string name="lg_tv_mac_wifi">Wi-Fi: %1$s</string>
     <string name="lg_tv_mac_wired">Cable: %1$s</string>
+
+    <string name="device_type_title">What are you adding?</string>
+    <string name="device_type_computer">Computer</string>
+    <string name="device_type_computer_desc">Or anything else that turns on with Wake-on-LAN</string>
+    <string name="device_type_tv">Television</string>
+    <string name="device_type_tv_desc">LG webOS. Turn it on and off after pairing once.</string>
+    <string name="add_tv">Add TV</string>
+    <string name="tv_default_name">TV</string>
+    <string name="lg_tv_ip">TV\'s IP address</string>
+    <string name="lg_tv_mac_filled">Filled in when you pair</string>
+    <string name="lg_tv_find">Find TV</string>
+    <string name="lg_tv_scan_title">LG TVs on this network</string>
+    <string name="lg_tv_none_found">No LG TV found. Turn the TV on and connect the phone to the same Wi-Fi.</string>
+    <string name="show_all_settings">Show all settings</string>
 </resources>

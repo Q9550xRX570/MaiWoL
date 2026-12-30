@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -57,6 +59,7 @@ fun AddOrEditDeviceDialog(
     useShizuku: Boolean,
     existingGroups: List<String> = emptyList(),
     defaultGroup: String = "",
+    addAsTv: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (DeviceEntity) -> Unit
 ) {
@@ -64,7 +67,18 @@ fun AddOrEditDeviceDialog(
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
 
-    var name by remember { mutableStateOf(deviceToEdit?.name ?: "") }
+    // TV'de gereksiz alanlar gizlenir. Doluysa ya da kullanıcı isterse hepsi görünür.
+    val isTvForm = remember { if (deviceToEdit == null) addAsTv else deviceToEdit.shutdownType == LgTvManager.SHUTDOWN_TYPE }
+    var showAllFields by remember {
+        mutableStateOf(
+            deviceToEdit != null &&
+                (deviceToEdit.ipAddress.isNotBlank() || !deviceToEdit.secureOnPassword.isNullOrBlank() ||
+                    deviceToEdit.tcpPort > 0 || deviceToEdit.port != 9)
+        )
+    }
+    val isShortForm = isTvForm && !showAllFields
+
+    var name by remember { mutableStateOf(deviceToEdit?.name ?: if (addAsTv) context.getString(R.string.tv_default_name) else "") }
     var mac by remember { mutableStateOf(deviceToEdit?.macAddress ?: "") }
     var ip by remember { mutableStateOf(deviceToEdit?.ipAddress ?: "") }
     var localIp by remember { mutableStateOf(deviceToEdit?.localIp ?: "") }
@@ -73,7 +87,7 @@ fun AddOrEditDeviceDialog(
     var secureOn by remember { mutableStateOf(deviceToEdit?.secureOnPassword ?: "") }
     var groupName by remember { mutableStateOf(deviceToEdit?.groupName ?: defaultGroup) }
 
-    var shutdownType by remember { mutableStateOf(deviceToEdit?.shutdownType ?: "NONE") }
+    var shutdownType by remember { mutableStateOf(deviceToEdit?.shutdownType ?: if (addAsTv) LgTvManager.SHUTDOWN_TYPE else "NONE") }
     var shutdownPortText by remember { mutableStateOf(deviceToEdit?.shutdownPort?.toString() ?: "22") }
     var shutdownUsername by remember { mutableStateOf(deviceToEdit?.shutdownUsername ?: "") }
     var shutdownPassword by remember { mutableStateOf(deviceToEdit?.shutdownPassword ?: "") }
@@ -98,7 +112,9 @@ fun AddOrEditDeviceDialog(
     // Şifre Göster / Gizle State'i
     var isPasswordVisible by remember { mutableStateOf(false) }
 
-    var showScanSheet by remember { mutableStateOf(false) }
+    var showScanSheet by remember {
+        mutableStateOf(deviceToEdit == null && addAsTv && NetworkScanner.isOnHomeNetwork(context))
+    }
 
     var checkResult by remember { mutableStateOf<StatusResult?>(null) }
     var isChecking by remember { mutableStateOf(false) }
@@ -233,9 +249,28 @@ fun AddOrEditDeviceDialog(
         )
     }
 
+    fun pairTv() {
+        if (isPairingTv) return
+        isPairingTv = true
+        tvPairing = null
+        tvPairError = null
+        scope.launch {
+            LgTvManager.pair(buildDevice()).fold(
+                onSuccess = { paired ->
+                    tvClientKey = paired.clientKey
+                    tvCertificate = paired.certificate
+                    tvPairing = paired
+                    if (mac.isBlank()) mac = paired.wifiMac.ifBlank { paired.wiredMac }
+                },
+                onFailure = { err -> tvPairError = err.message.orEmpty() }
+            )
+            isPairingTv = false
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (deviceToEdit == null) stringResource(R.string.add_device) else stringResource(R.string.edit_device)) },
+        title = { Text(if (deviceToEdit == null) stringResource(if (addAsTv) R.string.add_tv else R.string.add_device) else stringResource(R.string.edit_device)) },
         text = {
             Column(
                 modifier = Modifier
@@ -254,10 +289,13 @@ fun AddOrEditDeviceDialog(
                     value = mac,
                     onValueChange = { mac = it },
                     label = { Text(stringResource(R.string.mac_address)) },
+                    supportingText = if (isShortForm && mac.isBlank()) {
+                        { Text(stringResource(R.string.lg_tv_mac_filled)) }
+                    } else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                if (!isShortForm) OutlinedTextField(
                     value = ip,
                     onValueChange = { ip = it },
                     label = { Text(stringResource(R.string.wan_ddns_address)) },
@@ -267,18 +305,18 @@ fun AddOrEditDeviceDialog(
                 OutlinedTextField(
                     value = localIp,
                     onValueChange = { localIp = it },
-                    label = { Text(stringResource(R.string.local_ip_address)) },
+                    label = { Text(stringResource(if (isShortForm) R.string.lg_tv_ip else R.string.local_ip_address)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                if (!isShortForm) OutlinedTextField(
                     value = portText,
                     onValueChange = { portText = it },
                     label = { Text(stringResource(R.string.port_default)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                if (!isShortForm) OutlinedTextField(
                     value = secureOn,
                     onValueChange = { secureOn = it },
                     label = { Text(stringResource(R.string.secureon_password)) },
@@ -315,112 +353,114 @@ fun AddOrEditDeviceDialog(
                     }
                 }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                if (!isShortForm) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-                Text(
-                    text = stringResource(R.string.connection_check),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(R.string.connection_check_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedTextField(
-                    value = tcpPortText,
-                    onValueChange = {
-                        tcpPortText = it.filter { ch -> ch.isDigit() }.take(5)
-                        checkResult = null
-                    },
-                    label = { Text(stringResource(R.string.tcp_port_optional)) },
-                    placeholder = { Text(stringResource(R.string.tcp_port_hint)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedButton(
-                    onClick = {
-                        isChecking = true
-                        scope.launch {
-                            checkResult = DeviceStatusChecker.checkStatus(context, buildDevice())
-                            isChecking = false
-                        }
-                    },
-                    enabled = !isChecking && (ip.isNotBlank() || localIp.isNotBlank())
-                ) {
-                    if (isChecking) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.checking_now))
-                    } else {
-                        Icon(Icons.Default.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.check_now))
-                    }
-                }
-
-                checkResult?.let { result ->
-                    if (!isChecking) {
-                        DeviceStatusBadge(result = result, onRefresh = {})
-                    }
-                }
-
-                if (shutdownType != "SSH" && shutdownType != LgTvManager.SHUTDOWN_TYPE) {
                     Text(
-                        text = stringResource(R.string.ssh_continue_hint),
+                        text = stringResource(R.string.connection_check),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.connection_check_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    TextButton(onClick = { shutdownType = "SSH" }) {
-                        Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.ssh_continue))
+
+                    OutlinedTextField(
+                        value = tcpPortText,
+                        onValueChange = {
+                            tcpPortText = it.filter { ch -> ch.isDigit() }.take(5)
+                            checkResult = null
+                        },
+                        label = { Text(stringResource(R.string.tcp_port_optional)) },
+                        placeholder = { Text(stringResource(R.string.tcp_port_hint)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedButton(
+                        onClick = {
+                            isChecking = true
+                            scope.launch {
+                                checkResult = DeviceStatusChecker.checkStatus(context, buildDevice())
+                                isChecking = false
+                            }
+                        },
+                        enabled = !isChecking && (ip.isNotBlank() || localIp.isNotBlank())
+                    ) {
+                        if (isChecking) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.checking_now))
+                        } else {
+                            Icon(Icons.Default.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.check_now))
+                        }
                     }
-                }
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    checkResult?.let { result ->
+                        if (!isChecking) {
+                            DeviceStatusBadge(result = result, onRefresh = {})
+                        }
+                    }
 
-                Text(
-                    text = stringResource(R.string.shutdown_method),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                    if (shutdownType != "SSH" && shutdownType != LgTvManager.SHUTDOWN_TYPE) {
+                        Text(
+                            text = stringResource(R.string.ssh_continue_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = { shutdownType = "SSH" }) {
+                            Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.ssh_continue))
+                        }
+                    }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    FilterChip(
-                        selected = shutdownType == "NONE",
-                        onClick = { shutdownType = "NONE" },
-                        label = { Text(stringResource(R.string.shutdown_method_none), style = MaterialTheme.typography.labelSmall) }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    Text(
+                        text = stringResource(R.string.shutdown_method),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    FilterChip(
-                        selected = shutdownType == "SSH",
-                        onClick = { shutdownType = "SSH" },
-                        label = { Text(stringResource(R.string.shutdown_method_ssh), style = MaterialTheme.typography.labelSmall) }
-                    )
-                    FilterChip(
-                        selected = shutdownType == "HTTP_GET",
-                        onClick = { shutdownType = "HTTP_GET" },
-                        label = { Text(stringResource(R.string.shutdown_method_http_get), style = MaterialTheme.typography.labelSmall) }
-                    )
-                    FilterChip(
-                        selected = shutdownType == "HTTP_POST",
-                        onClick = { shutdownType = "HTTP_POST" },
-                        label = { Text(stringResource(R.string.shutdown_method_http_post), style = MaterialTheme.typography.labelSmall) }
-                    )
-                    FilterChip(
-                        selected = shutdownType == LgTvManager.SHUTDOWN_TYPE,
-                        onClick = { shutdownType = LgTvManager.SHUTDOWN_TYPE },
-                        label = { Text(stringResource(R.string.shutdown_method_lg_tv), style = MaterialTheme.typography.labelSmall) }
-                    )
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        FilterChip(
+                            selected = shutdownType == "NONE",
+                            onClick = { shutdownType = "NONE" },
+                            label = { Text(stringResource(R.string.shutdown_method_none), style = MaterialTheme.typography.labelSmall) }
+                        )
+                        FilterChip(
+                            selected = shutdownType == "SSH",
+                            onClick = { shutdownType = "SSH" },
+                            label = { Text(stringResource(R.string.shutdown_method_ssh), style = MaterialTheme.typography.labelSmall) }
+                        )
+                        FilterChip(
+                            selected = shutdownType == "HTTP_GET",
+                            onClick = { shutdownType = "HTTP_GET" },
+                            label = { Text(stringResource(R.string.shutdown_method_http_get), style = MaterialTheme.typography.labelSmall) }
+                        )
+                        FilterChip(
+                            selected = shutdownType == "HTTP_POST",
+                            onClick = { shutdownType = "HTTP_POST" },
+                            label = { Text(stringResource(R.string.shutdown_method_http_post), style = MaterialTheme.typography.labelSmall) }
+                        )
+                        FilterChip(
+                            selected = shutdownType == LgTvManager.SHUTDOWN_TYPE,
+                            onClick = { shutdownType = LgTvManager.SHUTDOWN_TYPE },
+                            label = { Text(stringResource(R.string.shutdown_method_lg_tv), style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
                 }
 
                 if (shutdownType == "SSH") {
@@ -701,24 +741,14 @@ fun AddOrEditDeviceDialog(
                         selectedMac = mac,
                         error = tvPairError,
                         onMacSelected = { mac = it },
-                        onPair = {
-                            isPairingTv = true
-                            tvPairing = null
-                            tvPairError = null
-                            scope.launch {
-                                LgTvManager.pair(buildDevice()).fold(
-                                    onSuccess = { paired ->
-                                        tvClientKey = paired.clientKey
-                                        tvCertificate = paired.certificate
-                                        tvPairing = paired
-                                        if (mac.isBlank()) mac = paired.wifiMac.ifBlank { paired.wiredMac }
-                                    },
-                                    onFailure = { err -> tvPairError = err.message.orEmpty() }
-                                )
-                                isPairingTv = false
-                            }
-                        }
+                        onPair = { pairTv() }
                     )
+                }
+
+                if (isShortForm) {
+                    TextButton(onClick = { showAllFields = true }) {
+                        Text(stringResource(R.string.show_all_settings))
+                    }
                 }
             }
         },
@@ -730,7 +760,7 @@ fun AddOrEditDeviceDialog(
             ) {
                 if (deviceToEdit == null) {
                     TextButton(onClick = { showScanSheet = true }) {
-                        Text(stringResource(R.string.auto_scan))
+                        Text(stringResource(if (isTvForm) R.string.lg_tv_find else R.string.auto_scan))
                     }
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
@@ -741,8 +771,8 @@ fun AddOrEditDeviceDialog(
                         Text(stringResource(R.string.cancel))
                     }
                     TextButton(
+                        enabled = name.isNotBlank() && mac.isNotBlank(),
                         onClick = {
-                            if (name.isBlank() || mac.isBlank()) return@TextButton
                             scope.launch {
                                 val device = buildDevice()
                                 if (device.shutdownType == "SSH" && device.sshAuthType.equals("KEY", ignoreCase = true)) {
@@ -772,14 +802,75 @@ fun AddOrEditDeviceDialog(
     if (showScanSheet) {
         ScanNetworkBottomSheet(
             useShizuku = useShizuku,
+            onlyLgTvs = isTvForm,
             onDismiss = { showScanSheet = false },
             onDeviceSelected = { selectedDevice ->
                 localIp = selectedDevice.ip
                 if (selectedDevice.mac.isNotBlank()) mac = selectedDevice.mac
                 if (name.isBlank()) name = selectedDevice.name
                 showScanSheet = false
+                if (isTvForm) pairTv()
             }
         )
+    }
+}
+
+/** "+" düğmesinin ilk sorusu: ne ekleniyor? */
+@Composable
+fun DeviceTypeDialog(
+    onDismiss: () -> Unit,
+    onSelected: (isTv: Boolean) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.device_type_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DeviceTypeOption(
+                    icon = Icons.Default.Computer,
+                    title = stringResource(R.string.device_type_computer),
+                    description = stringResource(R.string.device_type_computer_desc),
+                    onClick = { onSelected(false) }
+                )
+                DeviceTypeOption(
+                    icon = Icons.Default.Tv,
+                    title = stringResource(R.string.device_type_tv),
+                    description = stringResource(R.string.device_type_tv_desc),
+                    onClick = { onSelected(true) }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun DeviceTypeOption(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+            Spacer(modifier = Modifier.width(16.dp))
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -860,6 +951,7 @@ private fun LgTvPairingSection(
 @Composable
 fun ScanNetworkBottomSheet(
     useShizuku: Boolean,
+    onlyLgTvs: Boolean = false,
     onDismiss: () -> Unit,
     onDeviceSelected: (ScannedDevice) -> Unit
 ) {
@@ -873,7 +965,8 @@ fun ScanNetworkBottomSheet(
     fun startScan() {
         isScanning = true
         scope.launch {
-            devices = NetworkScanner.scanLocalSubnet(context, useShizuku)
+            devices = if (onlyLgTvs) NetworkScanner.scanLgTvs(context)
+            else NetworkScanner.scanLocalSubnet(context, useShizuku)
             isScanning = false
         }
     }
@@ -901,7 +994,7 @@ fun ScanNetworkBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.local_network_devices),
+                    text = stringResource(if (onlyLgTvs) R.string.lg_tv_scan_title else R.string.local_network_devices),
                     style = MaterialTheme.typography.titleLarge
                 )
                 IconButton(
@@ -934,7 +1027,10 @@ fun ScanNetworkBottomSheet(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(stringResource(R.string.no_devices_found))
+                    Text(
+                        text = stringResource(if (onlyLgTvs) R.string.lg_tv_none_found else R.string.no_devices_found),
+                        textAlign = TextAlign.Center
+                    )
                 }
             } else {
                 LazyColumn(

@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import com.mai.wol.R
 import com.mai.wol.MainViewModel
 import com.mai.wol.ui.device.AddOrEditDeviceDialog
+import com.mai.wol.ui.device.DeviceTypeDialog
 import com.mai.wol.ui.schedule.DeviceSchedulesDialog
 import com.mai.wol.ui.settings.AdvancedFeaturesScreen
 import com.mai.wol.ui.settings.CardCustomizationDialog
@@ -202,6 +203,8 @@ fun HomeScreen(
     }
 
     var showAddDialog by remember { mutableStateOf(false) }
+    var showDeviceTypeDialog by remember { mutableStateOf(false) }
+    var addAsTv by remember { mutableStateOf(false) }
     var deviceToEdit by remember { mutableStateOf<DeviceEntity?>(null) }
     var deviceToDelete by remember { mutableStateOf<DeviceEntity?>(null) }
     var deviceToSchedule by remember { mutableStateOf<DeviceEntity?>(null) }
@@ -603,7 +606,7 @@ fun HomeScreen(
                         )
                     },
                     floatingActionButton = {
-                        FloatingActionButton(onClick = { showAddDialog = true }) {
+                        FloatingActionButton(onClick = { showDeviceTypeDialog = true }) {
                             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_device))
                         }
                     }
@@ -811,12 +814,24 @@ fun HomeScreen(
                         }
                     }
 
+                    if (showDeviceTypeDialog) {
+                        DeviceTypeDialog(
+                            onDismiss = { showDeviceTypeDialog = false },
+                            onSelected = { isTv ->
+                                addAsTv = isTv
+                                showDeviceTypeDialog = false
+                                showAddDialog = true
+                            }
+                        )
+                    }
+
                     if (showAddDialog) {
                         AddOrEditDeviceDialog(
                             deviceToEdit = null,
                             useShizuku = isShizukuEnabled,
                             existingGroups = allGroups,
                             defaultGroup = selectedGroup,
+                            addAsTv = addAsTv,
                             onDismiss = { showAddDialog = false },
                             onConfirm = { newDevice ->
                                 viewModel.addDevice(newDevice)
