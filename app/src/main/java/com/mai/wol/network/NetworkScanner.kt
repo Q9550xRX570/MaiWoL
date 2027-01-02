@@ -8,15 +8,23 @@ import com.mai.wol.data.DeviceEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
+import java.net.ConnectException
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.PortUnreachableException
 import java.net.Socket
+import java.net.SocketTimeoutException
 import kotlin.coroutines.cancellation.CancellationException
 
 data class ScannedDevice(
@@ -28,20 +36,32 @@ data class ScannedDevice(
 enum class DeviceStatus {
     CHECKING,
     ONLINE,
+    /** UDP check only: something answered, which says nothing about the state of the computer. */
+    REACHABLE,
     STANDBY,
-    UNREACHABLE
+    UNREACHABLE;
+
+    val answered: Boolean get() = this == ONLINE || this == REACHABLE
 }
 
+/** Why the status is what it is. The device form shows it after a check. */
 enum class StatusReason {
     NOT_CHECKED,
-    SSH_BANNER,
-    TCP_PORT,
-    SERVICE_PORT,
-    PING_REPLY,
-    WAN_PORT,
-    UDP_RESPONSE,
-    SAME_SUBNET_SILENT,
-    NO_ROUTE
+    SSH_IDENTITY,
+    SSH_ANSWER,
+    PORT_ACCEPTED,
+    PORT_REFUSED,
+    TV_ON,
+    TV_STANDBY,
+    UDP_ANSWER,
+    PING_ONLY,
+    SSH_MISSING,
+    OTHER_COMPUTER,
+    INTERCEPTED,
+    OWN_ADDRESS,
+    ONLY_AT_HOME,
+    NO_ADDRESS,
+    SILENT
 }
 
 data class StatusResult(
@@ -61,10 +81,10 @@ data class StatusResult(
             if (previous == null || previous.status == DeviceStatus.CHECKING) {
                 return SettledStatus(next, 0)
             }
-            if (next.status == DeviceStatus.ONLINE) {
+            if (next.status.answered) {
                 return SettledStatus(next, 0)
             }
-            if (previous.status == next.status && previous.reason == next.reason && previous.detail == next.detail) {
+            if (previous.status == next.status) {
                 return SettledStatus(next, 0)
             }
             val misses = pendingMisses + 1
@@ -288,55 +308,21 @@ object NetworkScanner {
 
 object DeviceStatusChecker {
 
+    /**
+     * TCP: ONLINE when the computer's system answers, STANDBY when only ping does, UNREACHABLE when
+     * nothing does. UDP: REACHABLE when anything answers, otherwise UNREACHABLE.
+     */
     suspend fun checkStatus(context: Context, device: DeviceEntity): StatusResult = withContext(Dispatchers.IO) {
-        val rawLocalIp = device.localIp.trim()
-        val rawWanAddress = device.ipAddress.trim()
+        evaluator(context, device).status()
+    }
 
-        val effectiveLocalIp = when {
-            rawLocalIp.isNotBlank() && !isBroadcastAddress(rawLocalIp) -> rawLocalIp
-            rawWanAddress.isNotBlank() && isPrivateIp(rawWanAddress) && !isBroadcastAddress(rawWanAddress) -> rawWanAddress
-            else -> ""
-        }
+    suspend fun hasStarted(context: Context, device: DeviceEntity): Boolean = withContext(Dispatchers.IO) {
+        evaluator(context, device).hasStarted()
+    }
 
-        val effectiveWanAddress = when {
-            rawWanAddress.isNotBlank() && !isPrivateIp(rawWanAddress) && !isBroadcastAddress(rawWanAddress) -> rawWanAddress
-            else -> ""
-        }
-
-        val localNet = NetworkScanner.getLocalIpv4(context)
-        val isPhoneOnSameSubnet = localNet != null &&
-            isPrivateIp(localNet.address) &&
-            effectiveLocalIp.isNotBlank() &&
-            sameIpv4Subnet(localNet.address, effectiveLocalIp, prefixForLanCompare(localNet.prefixLength))
-
-        val useTcp = device.tcpPort in 1..65535
-        val hosts = buildList {
-            if (isPhoneOnSameSubnet) {
-                if (effectiveLocalIp.isNotBlank()) add(effectiveLocalIp)
-                if (effectiveWanAddress.isNotBlank()) add(effectiveWanAddress)
-            } else {
-                if (effectiveWanAddress.isNotBlank()) add(effectiveWanAddress)
-                if (effectiveLocalIp.isNotBlank()) add(effectiveLocalIp)
-            }
-        }.distinct()
-
-        for (host in hosts) {
-            ensureActive()
-            val answered = when {
-                useTcp -> isTcpOpen(host, device.tcpPort, 800)
-                device.shutdownType == LgTvManager.SHUTDOWN_TYPE -> isLgTvOn(device, host)
-                else -> anyOsPortOpen(host)
-            }
-            if (answered) {
-                return@withContext StatusResult(DeviceStatus.ONLINE)
-            }
-        }
-
-        if (isPhoneOnSameSubnet) {
-            return@withContext StatusResult(DeviceStatus.STANDBY)
-        }
-
-        return@withContext StatusResult(DeviceStatus.UNREACHABLE)
+    private fun evaluator(context: Context, device: DeviceEntity): StatusEvaluator {
+        val phone = WakeDiagnostics.readPhoneNetwork(context)
+        return StatusEvaluator(device, phone, NetworkProbes(phone))
     }
 
     internal fun readSshBanner(host: String, port: Int, timeoutMs: Int): Boolean {
@@ -362,27 +348,50 @@ object DeviceStatusChecker {
 
     internal fun isSshBanner(line: String): Boolean = line.trimStart().startsWith("SSH-")
 
-    // With Quick Start+ a TV in standby keeps its port open, so an open port alone is not "on".
-    private suspend fun isLgTvOn(device: DeviceEntity, host: String): Boolean =
-        LgTvManager.isListening(host, 800) && LgTvManager.isScreenOn(device, host) != false
-
-    private suspend fun anyOsPortOpen(host: String): Boolean = withContext(Dispatchers.IO) {
-        val ports = listOf(445, 22, 3389, 135, 80)
-        val jobs = ports.map { port ->
-            async { isTcpOpen(host, port, 500) }
+    /** Returns on the first accepted connection, so a running computer shows up without waiting for the rest. */
+    internal suspend fun askPorts(host: String, ports: List<Int>, timeoutMs: Int): PortAnswers = coroutineScope {
+        val answers = Channel<Pair<Int, TcpAnswer>>(ports.size)
+        val checks = ports.map { port -> launch { answers.send(port to askTcp(host, port, timeoutMs)) } }
+        var result = PortAnswers()
+        for (check in checks) {
+            val (port, answer) = answers.receive()
+            if (answer == TcpAnswer.REFUSED) result = result.copy(refused = port)
+            if (answer == TcpAnswer.ACCEPTED) {
+                result = result.copy(accepted = port)
+                break
+            }
         }
-        jobs.awaitAll().any { it }
+        checks.forEach { it.cancel() }
+        result
     }
 
-    internal suspend fun isTcpOpen(host: String, port: Int, timeoutMs: Int): Boolean {
+    internal enum class TcpAnswer { ACCEPTED, REFUSED, SILENT }
+
+    /**
+     * UDP has no handshake. A reply, or the "port closed" notice a running computer sends back, proves
+     * it is there. Silence cannot be told apart from a firewall, so it counts as not reachable.
+     */
+    internal suspend fun isUdpReachable(host: String, port: Int, timeoutMs: Int): Boolean {
         if (host.isBlank() || isBroadcastAddress(host) || port !in 1..65535) return false
         return withContext(Dispatchers.IO) {
-            val socket = Socket()
+            val socket = DatagramSocket()
             val closeOnCancel = coroutineContext.job.invokeOnCompletion { error ->
                 if (error != null) runCatching { socket.close() }
             }
             try {
-                socket.connect(InetSocketAddress(host, port), timeoutMs.coerceAtLeast(1))
+                socket.connect(InetSocketAddress(InetAddress.getByName(host), port))
+                socket.soTimeout = (timeoutMs / UDP_ATTEMPTS).coerceAtLeast(1)
+                repeat(UDP_ATTEMPTS) {
+                    try {
+                        socket.send(DatagramPacket(ByteArray(1), 1))
+                        socket.receive(DatagramPacket(ByteArray(64), 64))
+                        return@withContext true
+                    } catch (_: SocketTimeoutException) {
+                        ensureActive()
+                    }
+                }
+                false
+            } catch (_: PortUnreachableException) {
                 true
             } catch (e: Exception) {
                 ensureActive()
@@ -395,17 +404,33 @@ object DeviceStatusChecker {
         }
     }
 
-    private fun isPrivateIp(ip: String): Boolean {
-        val clean = ip.trim()
-        if (clean.startsWith("192.168.") || clean.startsWith("10.") || clean.startsWith("127.")) return true
-        if (clean.startsWith("172.")) {
-            val parts = clean.split(".")
-            if (parts.size >= 2) {
-                val secondOctet = parts[1].toIntOrNull() ?: 0
-                if (secondOctet in 16..31) return true
+    private const val UDP_ATTEMPTS = 2
+
+    private fun isRefusal(error: Exception): Boolean =
+        error is ConnectException && error.message.orEmpty().contains("refused", ignoreCase = true)
+
+    internal suspend fun isTcpOpen(host: String, port: Int, timeoutMs: Int): Boolean =
+        askTcp(host, port, timeoutMs) == TcpAnswer.ACCEPTED
+
+    internal suspend fun askTcp(host: String, port: Int, timeoutMs: Int): TcpAnswer {
+        if (host.isBlank() || isBroadcastAddress(host) || port !in 1..65535) return TcpAnswer.SILENT
+        return withContext(Dispatchers.IO) {
+            val socket = Socket()
+            val closeOnCancel = coroutineContext.job.invokeOnCompletion { error ->
+                if (error != null) runCatching { socket.close() }
+            }
+            try {
+                socket.connect(InetSocketAddress(host, port), timeoutMs.coerceAtLeast(1))
+                TcpAnswer.ACCEPTED
+            } catch (e: Exception) {
+                ensureActive()
+                if (e is CancellationException) throw e
+                if (isRefusal(e)) TcpAnswer.REFUSED else TcpAnswer.SILENT
+            } finally {
+                closeOnCancel.dispose()
+                runCatching { socket.close() }
             }
         }
-        return false
     }
 
     private fun isBroadcastAddress(ip: String): Boolean {

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.DeviceStatusChecker
 import com.mai.wol.network.LgTvManager
@@ -38,11 +39,17 @@ import com.mai.wol.network.LgTvPairing
 import com.mai.wol.network.NetworkScanner
 import com.mai.wol.network.ScannedDevice
 import com.mai.wol.network.ShutdownManager
+import com.mai.wol.network.ProtocolReason
 import com.mai.wol.network.SshKeyInfo
 import com.mai.wol.network.SshKeyProblem
 import com.mai.wol.network.SshKeyText
+import com.mai.wol.network.StatusProtocol
+import com.mai.wol.network.StatusProtocols
+import com.mai.wol.network.StatusReason
 import com.mai.wol.network.StatusResult
 import com.mai.wol.ui.DocumentLaunch
+import com.mai.wol.ui.common.fillsPassword
+import com.mai.wol.ui.common.fillsUsername
 import com.mai.wol.ui.home.DeviceStatusBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,6 +67,8 @@ fun AddOrEditDeviceDialog(
     existingGroups: List<String> = emptyList(),
     defaultGroup: String = "",
     addAsTv: Boolean = false,
+    relayCandidates: List<DeviceEntity> = emptyList(),
+    onTestRelay: suspend (DeviceEntity) -> Result<Unit>,
     onDismiss: () -> Unit,
     onConfirm: (DeviceEntity) -> Unit
 ) {
@@ -73,7 +82,8 @@ fun AddOrEditDeviceDialog(
         mutableStateOf(
             deviceToEdit != null &&
                 (deviceToEdit.ipAddress.isNotBlank() || !deviceToEdit.secureOnPassword.isNullOrBlank() ||
-                    deviceToEdit.tcpPort > 0 || deviceToEdit.port != 9)
+                    deviceToEdit.tcpPort > 0 || deviceToEdit.port != 9 || deviceToEdit.relayDeviceId != 0L ||
+                    deviceToEdit.statusProtocol != StatusProtocols.AUTO)
         )
     }
     val isShortForm = isTvForm && !showAllFields
@@ -84,6 +94,14 @@ fun AddOrEditDeviceDialog(
     var localIp by remember { mutableStateOf(deviceToEdit?.localIp ?: "") }
     var portText by remember { mutableStateOf(deviceToEdit?.port?.toString() ?: "9") }
     var tcpPortText by remember { mutableStateOf(deviceToEdit?.tcpPort?.takeIf { it > 0 }?.toString() ?: "") }
+    var statusProtocol by remember { mutableStateOf(deviceToEdit?.statusProtocol ?: StatusProtocols.AUTO) }
+    var relayDeviceId by remember { mutableLongStateOf(deviceToEdit?.relayDeviceId ?: 0L) }
+    var relayCommand by remember { mutableStateOf(deviceToEdit?.relayCommand ?: "") }
+    var isTestingRelay by remember { mutableStateOf(false) }
+    var relayTest by remember { mutableStateOf<Result<Unit>?>(null) }
+    val extraCommands = remember {
+        DeviceCommand.decode(deviceToEdit?.extraCommands.orEmpty()).toMutableStateList()
+    }
     var secureOn by remember { mutableStateOf(deviceToEdit?.secureOnPassword ?: "") }
     var groupName by remember { mutableStateOf(deviceToEdit?.groupName ?: defaultGroup) }
 
@@ -245,9 +263,16 @@ fun AddOrEditDeviceDialog(
             sshKeyPassphrase = sshKeyPassphrase,
             sshHostKey = sshHostKey,
             tvClientKey = tvClientKey,
-            tvCertificate = tvCertificate
+            tvCertificate = tvCertificate,
+            statusProtocol = statusProtocol,
+            relayDeviceId = relayDeviceId,
+            relayCommand = relayCommand.trim(),
+            extraCommands = DeviceCommand.encode(extraCommands)
         )
     }
+
+    val protocolChoice = StatusProtocols.resolve(buildDevice())
+    val isUdp = protocolChoice.protocol == StatusProtocol.UDP
 
     fun pairTv() {
         if (isPairingTv) return
@@ -363,10 +388,42 @@ fun AddOrEditDeviceDialog(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = stringResource(R.string.connection_check_desc),
+                        text = stringResource(
+                            when {
+                                shutdownType == LgTvManager.SHUTDOWN_TYPE -> R.string.connection_check_desc_tv
+                                isUdp -> R.string.connection_check_desc_udp
+                                else -> R.string.connection_check_desc
+                            }
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(StatusProtocols.AUTO, "TCP", "UDP").forEach { protocol ->
+                            FilterChip(
+                                selected = statusProtocol == protocol,
+                                onClick = {
+                                    statusProtocol = protocol
+                                    checkResult = null
+                                },
+                                enabled = !isChecking,
+                                label = {
+                                    Text(
+                                        if (protocol == StatusProtocols.AUTO) stringResource(R.string.protocol_auto) else protocol,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    if (statusProtocol == StatusProtocols.AUTO) {
+                        Text(
+                            text = stringResource(protocolReasonText(protocolChoice.reason)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
 
                     OutlinedTextField(
                         value = tcpPortText,
@@ -374,8 +431,8 @@ fun AddOrEditDeviceDialog(
                             tcpPortText = it.filter { ch -> ch.isDigit() }.take(5)
                             checkResult = null
                         },
-                        label = { Text(stringResource(R.string.tcp_port_optional)) },
-                        placeholder = { Text(stringResource(R.string.tcp_port_hint)) },
+                        label = { Text(stringResource(if (isUdp) R.string.udp_port_optional else R.string.tcp_port_optional)) },
+                        placeholder = { Text(if (isUdp) portText else stringResource(R.string.tcp_port_hint)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -405,6 +462,86 @@ fun AddOrEditDeviceDialog(
                     checkResult?.let { result ->
                         if (!isChecking) {
                             DeviceStatusBadge(result = result, onRefresh = {})
+                            Text(
+                                text = stringResource(statusReasonText(result.reason), result.detail),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    Text(
+                        text = stringResource(R.string.relay_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(if (relayCandidates.isEmpty()) R.string.relay_desc_empty else R.string.relay_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (relayCandidates.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            FilterChip(
+                                selected = relayDeviceId == 0L,
+                                onClick = { relayDeviceId = 0L; relayTest = null },
+                                enabled = !isTestingRelay,
+                                label = { Text(stringResource(R.string.relay_none), style = MaterialTheme.typography.labelSmall) }
+                            )
+                            relayCandidates.forEach { candidate ->
+                                FilterChip(
+                                    selected = relayDeviceId == candidate.id,
+                                    onClick = { relayDeviceId = candidate.id; relayTest = null },
+                                    enabled = !isTestingRelay,
+                                    label = { Text(candidate.name, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                    }
+
+                    if (relayDeviceId != 0L) {
+                        OutlinedTextField(
+                            value = relayCommand,
+                            onValueChange = { relayCommand = it; relayTest = null },
+                            label = { Text(stringResource(R.string.relay_command)) },
+                            supportingText = { Text(stringResource(R.string.relay_command_hint)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                isTestingRelay = true
+                                relayTest = null
+                                scope.launch {
+                                    relayTest = onTestRelay(buildDevice())
+                                    isTestingRelay = false
+                                }
+                            },
+                            enabled = !isTestingRelay && mac.isNotBlank()
+                        ) {
+                            if (isTestingRelay) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(stringResource(R.string.relay_test))
+                        }
+                        relayTest?.let { outcome ->
+                            Text(
+                                text = outcome.fold(
+                                    onSuccess = { stringResource(R.string.relay_test_ok) },
+                                    onFailure = { stringResource(R.string.packet_sent_error, it.message.orEmpty()) }
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (outcome.isSuccess) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
                         }
                     }
 
@@ -469,7 +606,7 @@ fun AddOrEditDeviceDialog(
                         onValueChange = { shutdownUsername = it },
                         label = { Text(stringResource(R.string.shutdown_username)) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().fillsUsername { shutdownUsername = it }
                     )
 
                     Text(
@@ -590,7 +727,7 @@ fun AddOrEditDeviceDialog(
                                     )
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().fillsPassword { sshKeyPassphrase = it }
                         )
                     } else {
                         // ŞİFRE GÖSTER / GİZLE (GÖZ İKONLU)
@@ -609,7 +746,7 @@ fun AddOrEditDeviceDialog(
                                     )
                                 }
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().fillsPassword { shutdownPassword = it }
                         )
                     }
 
@@ -643,6 +780,8 @@ fun AddOrEditDeviceDialog(
                             label = { Text(stringResource(R.string.preset_linux), style = MaterialTheme.typography.labelSmall) }
                         )
                     }
+
+                    ExtraCommandsEditor(extraCommands)
 
                     if (sshHostKey.isNotBlank()) {
                         val fingerprint = remember(sshHostKey) { ShutdownManager.hostKeyFingerprint(sshHostKey) }
@@ -712,7 +851,7 @@ fun AddOrEditDeviceDialog(
                         onValueChange = { shutdownUsername = it },
                         label = { Text("${stringResource(R.string.shutdown_username)} (Opsiyonel)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().fillsUsername { shutdownUsername = it }
                     )
 
                     OutlinedTextField(
@@ -730,7 +869,7 @@ fun AddOrEditDeviceDialog(
                                 )
                             }
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().fillsPassword { shutdownPassword = it }
                     )
                 } else if (shutdownType == LgTvManager.SHUTDOWN_TYPE) {
                     LgTvPairingSection(
@@ -1079,4 +1218,32 @@ private fun clipboardText(context: Context): String? {
         if (clip.itemCount == 0) return null
         clip.getItemAt(0).coerceToText(context)?.toString()
     }.getOrNull()
+}
+
+private fun protocolReasonText(reason: ProtocolReason): Int = when (reason) {
+    ProtocolReason.CHOSEN, ProtocolReason.LOCAL_ADDRESS -> R.string.protocol_reason_local
+    ProtocolReason.SSH -> R.string.protocol_reason_ssh
+    ProtocolReason.TV -> R.string.protocol_reason_tv
+    ProtocolReason.PORT -> R.string.protocol_reason_port
+    ProtocolReason.WEBHOOK -> R.string.protocol_reason_webhook
+    ProtocolReason.INTERNET_ONLY -> R.string.protocol_reason_internet
+}
+
+private fun statusReasonText(reason: StatusReason): Int = when (reason) {
+    StatusReason.SSH_IDENTITY -> R.string.reason_ssh_identity
+    StatusReason.SSH_ANSWER -> R.string.reason_ssh_answer
+    StatusReason.PORT_ACCEPTED -> R.string.reason_port_accepted
+    StatusReason.PORT_REFUSED -> R.string.reason_port_refused
+    StatusReason.TV_ON -> R.string.reason_tv_on
+    StatusReason.TV_STANDBY -> R.string.reason_tv_standby
+    StatusReason.UDP_ANSWER -> R.string.reason_udp_answer
+    StatusReason.PING_ONLY -> R.string.reason_ping_only
+    StatusReason.SSH_MISSING -> R.string.reason_ssh_missing
+    StatusReason.OTHER_COMPUTER -> R.string.reason_other_computer
+    StatusReason.INTERCEPTED -> R.string.reason_intercepted
+    StatusReason.OWN_ADDRESS -> R.string.reason_own_address
+    StatusReason.ONLY_AT_HOME -> R.string.reason_only_at_home
+    StatusReason.NO_ADDRESS -> R.string.reason_no_address
+    StatusReason.SILENT -> R.string.reason_silent
+    StatusReason.NOT_CHECKED -> R.string.status_checking
 }

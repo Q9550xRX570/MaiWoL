@@ -17,15 +17,12 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
-import java.security.NoSuchAlgorithmException
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 data class BackupData(
@@ -35,32 +32,23 @@ data class BackupData(
 
 object BackupManager {
 
-    private const val ITERATION_COUNT = 10000
+    const val MIN_PASSWORD_LENGTH = 8
+
+    // Files before version 4 carry no iteration count and used 10,000.
+    private const val LEGACY_ITERATION_COUNT = 10_000
+    private const val ITERATION_COUNT = 600_000
+    private const val MAX_ITERATION_COUNT = 5_000_000
     private const val KEY_LENGTH = 256
     private const val GCM_TAG_LENGTH = 128
-
-    private fun deriveKey(pin: String, salt: ByteArray): ByteArray = try {
-        val spec = PBEKeySpec(pin.toCharArray(), salt, ITERATION_COUNT, KEY_LENGTH)
-        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-    } catch (_: NoSuchAlgorithmException) {
-        deriveKeyWithoutProvider(pin, salt)
-    }
-
-    /** Android 7'de sistemde PBKDF2WithHmacSHA256 yok. Aynı anahtarı üretir, yedekler sürümler arasında uyumludur. */
-    internal fun deriveKeyWithoutProvider(pin: String, salt: ByteArray): ByteArray {
-        val generator = PKCS5S2ParametersGenerator(SHA256Digest())
-        generator.init(PBEParametersGenerator.PKCS5PasswordToUTF8Bytes(pin.toCharArray()), salt, ITERATION_COUNT)
-        return (generator.generateDerivedParameters(KEY_LENGTH) as KeyParameter).key
-    }
 
     fun exportBackupToJson(
         devices: List<DeviceEntity>,
         schedules: List<ScheduleEntity>,
-        pin: String? = null
+        password: String? = null
     ): String {
         val plainRoot = JSONObject()
         plainRoot.put("app", "MaiWoL")
-        plainRoot.put("version", 3)
+        plainRoot.put("version", 4)
         plainRoot.put("timestamp", System.currentTimeMillis())
 
         val devArray = JSONArray()
@@ -89,6 +77,10 @@ object BackupManager {
             dObj.put("sshHostKey", dev.sshHostKey)
             dObj.put("tvClientKey", dev.tvClientKey)
             dObj.put("tvCertificate", dev.tvCertificate)
+            dObj.put("statusProtocol", dev.statusProtocol)
+            dObj.put("relayDeviceId", dev.relayDeviceId)
+            dObj.put("relayCommand", dev.relayCommand)
+            dObj.put("extraCommands", dev.extraCommands)
             devArray.put(dObj)
         }
         plainRoot.put("devices", devArray)
@@ -109,7 +101,7 @@ object BackupManager {
 
         val rawJsonString = plainRoot.toString()
 
-        if (pin.isNullOrBlank()) {
+        if (password.isNullOrEmpty()) {
             plainRoot.put("encrypted", false)
             return plainRoot.toString(2)
         }
@@ -117,7 +109,7 @@ object BackupManager {
         val salt = ByteArray(16).apply { SecureRandom().nextBytes(this) }
         val iv = ByteArray(12).apply { SecureRandom().nextBytes(this) }
 
-        val secretKey = SecretKeySpec(deriveKey(pin, salt), "AES")
+        val secretKey = SecretKeySpec(deriveKey(password, salt, ITERATION_COUNT), "AES")
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH, iv))
@@ -125,14 +117,22 @@ object BackupManager {
 
         val encryptedRoot = JSONObject()
         encryptedRoot.put("app", "MaiWoL")
-        encryptedRoot.put("version", 3)
+        encryptedRoot.put("version", 4)
         encryptedRoot.put("timestamp", System.currentTimeMillis())
         encryptedRoot.put("encrypted", true)
+        encryptedRoot.put("iterations", ITERATION_COUNT)
         encryptedRoot.put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
         encryptedRoot.put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
         encryptedRoot.put("ciphertext", Base64.encodeToString(ciphertext, Base64.NO_WRAP))
 
         return encryptedRoot.toString(2)
+    }
+
+    /** PBKDF2-HMAC-SHA256. Android only ships it from 8.0, so Bouncy Castle does it on every version. */
+    internal fun deriveKey(password: String, salt: ByteArray, iterations: Int): ByteArray {
+        val generator = PKCS5S2ParametersGenerator(SHA256Digest())
+        generator.init(PBEParametersGenerator.PKCS5PasswordToUTF8Bytes(password.toCharArray()), salt, iterations)
+        return (generator.generateDerivedParameters(KEY_LENGTH) as KeyParameter).key
     }
 
     fun isFileEncrypted(jsonString: String): Boolean {
@@ -144,14 +144,17 @@ object BackupManager {
         }
     }
 
-    fun decryptBackupJson(jsonString: String, pin: String): BackupData? {
+    /** Takes about a second on a phone. Call it off the main thread. */
+    fun decryptBackupJson(jsonString: String, password: String): BackupData? {
         return try {
             val root = JSONObject(jsonString)
+            val iterations = root.optInt("iterations", LEGACY_ITERATION_COUNT)
+            require(iterations in 1..MAX_ITERATION_COUNT)
             val salt = Base64.decode(root.getString("salt"), Base64.NO_WRAP)
             val iv = Base64.decode(root.getString("iv"), Base64.NO_WRAP)
             val ciphertext = Base64.decode(root.getString("ciphertext"), Base64.NO_WRAP)
 
-            val secretKey = SecretKeySpec(deriveKey(pin, salt), "AES")
+            val secretKey = SecretKeySpec(deriveKey(password, salt, iterations), "AES")
 
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_LENGTH, iv))
@@ -210,7 +213,11 @@ object BackupManager {
                     sshKeyPassphrase = dObj.optString("sshKeyPassphrase", ""),
                     sshHostKey = dObj.optString("sshHostKey", ""),
                     tvClientKey = dObj.optString("tvClientKey", ""),
-                    tvCertificate = dObj.optString("tvCertificate", "")
+                    tvCertificate = dObj.optString("tvCertificate", ""),
+                    statusProtocol = dObj.optString("statusProtocol", "AUTO"),
+                    relayDeviceId = dObj.optLong("relayDeviceId", 0L),
+                    relayCommand = dObj.optString("relayCommand", ""),
+                    extraCommands = dObj.optString("extraCommands", "")
                 )
                 devicesList.add(dev)
             }

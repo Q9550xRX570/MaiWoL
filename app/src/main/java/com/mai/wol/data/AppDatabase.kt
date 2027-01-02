@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@Database(entities = [DeviceEntity::class, ScheduleEntity::class], version = 10, exportSchema = false)
+@Database(entities = [DeviceEntity::class, ScheduleEntity::class], version = 14, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun roomDeviceDao(): RoomDeviceDao
     abstract fun scheduleDao(): ScheduleDao
@@ -54,12 +54,35 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATION_9_10 = object : Migration(9, 10) {
+        // Two lines of test builds numbered their versions 10 to 13 differently. Version 14 adds whatever
+        // the table still lacks, so an update from any of them keeps the devices.
+        private val VERSION_14_COLUMNS = mapOf(
+            "tvClientKey" to "TEXT NOT NULL DEFAULT ''",
+            "tvCertificate" to "TEXT NOT NULL DEFAULT ''",
+            "statusProtocol" to "TEXT NOT NULL DEFAULT 'AUTO'",
+            "relayDeviceId" to "INTEGER NOT NULL DEFAULT 0",
+            "relayCommand" to "TEXT NOT NULL DEFAULT ''",
+            "extraCommands" to "TEXT NOT NULL DEFAULT ''"
+        )
+
+        private fun migrationTo14(from: Int) = object : Migration(from, 14) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE `devices` ADD COLUMN `tvClientKey` TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE `devices` ADD COLUMN `tvCertificate` TEXT NOT NULL DEFAULT ''")
+                val existing = db.query("PRAGMA table_info(`devices`)").use { cursor ->
+                    val name = cursor.getColumnIndexOrThrow("name")
+                    buildSet { while (cursor.moveToNext()) add(cursor.getString(name)) }
+                }
+                VERSION_14_COLUMNS.filterKeys { it !in existing }.forEach { (column, type) ->
+                    db.execSQL("ALTER TABLE `devices` ADD COLUMN `$column` $type")
+                }
+                // Before 13, TCP was only the default, never a choice, so it becomes the automatic setting.
+                if (from < 13) db.execSQL("UPDATE `devices` SET `statusProtocol` = 'AUTO' WHERE `statusProtocol` = 'TCP'")
             }
         }
+
+        val ALL_MIGRATIONS = arrayOf(
+            MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+            migrationTo14(9), migrationTo14(10), migrationTo14(11), migrationTo14(12), migrationTo14(13)
+        )
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -69,7 +92,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "wol_database"
                 )
-                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance

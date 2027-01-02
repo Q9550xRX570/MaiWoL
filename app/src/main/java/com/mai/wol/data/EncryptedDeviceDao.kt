@@ -19,6 +19,10 @@ class EncryptedDeviceDao(
         dao.getDeviceById(id)?.let(::open)
     }
 
+    override suspend fun getDeviceForWake(id: Long): DeviceEntity? = dao.getDeviceById(id)
+
+    override suspend fun getDevicesForWake(): List<DeviceEntity> = dao.getAllDevicesList()
+
     override suspend fun insertDevice(device: DeviceEntity): Long = withContext(Dispatchers.IO) {
         dao.insertDevice(seal(device))
     }
@@ -30,6 +34,10 @@ class EncryptedDeviceDao(
     override suspend fun deleteDevice(device: DeviceEntity) = dao.deleteDevice(device)
 
     override suspend fun saveSshHostKeyIfMissing(id: Long, hostKey: String) = dao.saveSshHostKeyIfMissing(id, hostKey)
+
+    override suspend fun setRelay(id: Long, relayId: Long) = dao.setRelay(id, relayId)
+
+    override suspend fun clearRelay(relayId: Long) = dao.clearRelay(relayId)
 
     /** Eski sürümden kalan düz metin kayıtları şifreler; değişen kayıt sayısını döndürür. */
     suspend fun encryptExistingSecrets(): Int = withContext(Dispatchers.IO) {

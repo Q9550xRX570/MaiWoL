@@ -45,7 +45,7 @@ class DatabaseMigrationTest {
     @Test
     fun upgradeFromVersion6KeepsDevicesAndSchedules() = runBlocking {
         val database = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
-            .addMigrations(AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10)
+            .addMigrations(*AppDatabase.ALL_MIGRATIONS)
             .build()
 
         val devices = database.deviceDao().getAllDevices().first()
@@ -63,8 +63,51 @@ class DatabaseMigrationTest {
         assertEquals("", device.sshHostKey)
         assertEquals("", device.tvClientKey)
         assertEquals("", device.tvCertificate)
+        assertEquals("AUTO", device.statusProtocol)
+        assertEquals(0L, device.relayDeviceId)
+        assertEquals("", device.relayCommand)
+        assertEquals("", device.extraCommands)
         assertEquals(0, device.tcpPort)
         assertEquals(1, schedules.size)
         assertEquals(1L, schedules.single().deviceId)
+    }
+
+    /** Both lines of test builds used version 10, for different columns. */
+    @Test
+    fun upgradeFromEveryTestBuildKeepsDevices() = runBlocking {
+        val sshColumns = listOf(
+            "sshAuthType TEXT NOT NULL DEFAULT 'PASSWORD'", "sshPrivateKey TEXT NOT NULL DEFAULT ''",
+            "sshKeyPassphrase TEXT NOT NULL DEFAULT ''", "tcpPort INTEGER NOT NULL DEFAULT 0", "sshHostKey TEXT NOT NULL DEFAULT ''"
+        )
+        val tv = listOf("tvClientKey TEXT NOT NULL DEFAULT 'tv'", "tvCertificate TEXT NOT NULL DEFAULT 'cert'")
+        val protocol = listOf("statusProtocol TEXT NOT NULL DEFAULT 'TCP'")
+        val relay = listOf("relayDeviceId INTEGER NOT NULL DEFAULT 5", "relayCommand TEXT NOT NULL DEFAULT 'wol'")
+        val commands = listOf("extraCommands TEXT NOT NULL DEFAULT 'x'")
+        val builds = listOf(
+            9 to emptyList(), 10 to tv, 10 to protocol, 11 to protocol + relay,
+            12 to protocol + relay + commands, 13 to protocol + relay + commands
+        )
+        for ((version, added) in builds) {
+            createVersion6Database()
+            SQLiteDatabase.openDatabase(context.getDatabasePath(dbName).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                (sshColumns + added).forEach { db.execSQL("ALTER TABLE devices ADD COLUMN $it") }
+                db.version = version
+            }
+            val database = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+                .addMigrations(*AppDatabase.ALL_MIGRATIONS)
+                .build()
+            val device = database.deviceDao().getAllDevices().first().single()
+            val schedules = database.scheduleDao().getAllSchedules().first()
+            database.close()
+
+            val build = "$version $added"
+            assertEquals(build, "gizli", device.shutdownPassword)
+            assertEquals(build, if (added == tv) "tv" else "", device.tvClientKey)
+            // From 13 on, TCP is a choice of the user.
+            assertEquals(build, if (version == 13) "TCP" else "AUTO", device.statusProtocol)
+            assertEquals(build, if (version in 11..13) 5L else 0L, device.relayDeviceId)
+            assertEquals(build, if (version >= 12) "x" else "", device.extraCommands)
+            assertEquals(build, 1, schedules.size)
+        }
     }
 }

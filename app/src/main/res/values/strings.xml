@@ -154,6 +154,7 @@
     <string name="dns_query_description">Domain and IP resolution tool</string>
     <string name="ping_tool_description">Network latency and packet loss test</string>
     <string name="status_online">Online</string>
+    <string name="status_reachable">Reached</string>
     <string name="status_standby">Offline</string>
     <string name="status_unreachable">Unreachable</string>
     <string name="status_checking">Checking...</string>
@@ -217,12 +218,17 @@
     <string name="tile_target_device">Target Device for Tile</string>
     <string name="tile_manual_add_guide">Note: You can also pull down the notification shade, tap the Edit (✏️) icon, and drag the MaiWoL tile to your active panel.</string>
     <string name="tile_request_sent">Request sent. If it doesn\'t appear, drag MaiWoL from the notification edit (✏️) panel.</string>
-    <string name="encrypt_backup_option">Encrypt Backup with PIN</string>
     <string name="plain_backup">Plain (Unencrypted)</string>
     <string name="encrypted_backup">Encrypted (AES-256)</string>
-    <string name="enter_backup_pin">Enter Backup PIN</string>
-    <string name="enter_backup_pin_desc">This file is encrypted. Enter its PIN to unlock:</string>
-    <string name="decrypt_failed">Incorrect PIN or corrupted file!</string>
+    <string name="enter_backup_password">Enter Backup Password</string>
+    <string name="enter_backup_password_desc">This file is encrypted. Enter its password. For older backups, enter the PIN.</string>
+    <string name="decrypt_failed">Wrong password or corrupted file!</string>
+    <string name="backup_password">Backup Password</string>
+    <string name="backup_password_confirm">Repeat the Password</string>
+    <string name="backup_password_hint">At least %1$d characters. Without the password the backup cannot be opened, so keep it safe.</string>
+    <string name="backup_password_short">Use at least %1$d characters</string>
+    <string name="backup_password_mismatch">The passwords do not match</string>
+    <string name="plain_backup_warning">SSH passwords and keys are saved as plain text. Anyone who gets the file can read them.</string>
     <string name="group">Group</string>
     <string name="group_all">All</string>
     <string name="group_name">Group Name</string>
@@ -246,7 +252,9 @@
     <string name="arm64_recommended">ARM64 v8A recommended</string>
 
     <string name="connection_check">Connection Check</string>
-    <string name="connection_check_desc">Enter a TCP port to check that port. Leave it empty and MaiWoL looks for a normal reply from the computer. The card says on, off, or unreachable. This works even if remote shutdown is off.</string>
+    <string name="connection_check_desc">On: Windows, Linux, or another system is running. Off: the system is not running and only ping answers. Unreachable: nothing answers.</string>
+    <string name="connection_check_desc_udp">Reached: something answered at this address. Unreachable: nothing did. This does not show whether the system is running.</string>
+    <string name="udp_port_optional">UDP Port (optional, default: WoL port)</string>
     <string name="tcp_port_optional">TCP Port (optional)</string>
     <string name="tcp_port_hint">445, 22, 3389…</string>
     <string name="check_now">Check Now</string>
@@ -305,4 +313,130 @@
     <string name="lg_tv_scan_title">LG TVs on this network</string>
     <string name="lg_tv_none_found">No LG TV found. Turn the TV on and connect the phone to the same Wi-Fi.</string>
     <string name="show_all_settings">Show all settings</string>
+
+
+    <!-- Wake help screen -->
+    <string name="wake_help_title">Why won\'t it wake?</string>
+    <string name="wake_help_phone_checks">What the phone sees</string>
+    <string name="wake_help_computer">What happens, and on which system?</string>
+    <string name="wake_help_steps_hint">The likeliest cause is first. Tick what you have done, then run the test below.</string>
+    <string name="check_level_ok">Fine</string>
+    <string name="check_level_warning">Check this</string>
+    <string name="check_level_problem">Problem</string>
+    <string name="symptom_never">Never wakes</string>
+    <string name="symptom_not_from_off">Wakes from sleep, not when shut down</string>
+    <string name="symptom_not_away">Works at home, not away</string>
+    <string name="symptom_sometimes">Only works sometimes</string>
+    <string name="check_mac_ok">The MAC address is valid. Make sure it belongs to the wired network card.</string>
+    <string name="check_mac_invalid">The MAC address is not valid. It needs 12 digits, like AA:BB:CC:DD:EE:FF.</string>
+    <string name="check_mac_random">This MAC address looks random or virtual. Use the real address of the wired card.</string>
+    <string name="check_secure_on_invalid">The SecureOn password is not 12 hex digits, so it is not sent.</string>
+    <string name="check_secure_on_set">A SecureOn password is set. If you did not set one on the network card, clear it.</string>
+    <string name="check_no_network">The phone is not connected to a network.</string>
+    <string name="check_vpn_active">A VPN is on. It can keep the packet from reaching your home network. Turn it off and try again.</string>
+    <string name="check_same_network">The phone and the computer are on the same network.</string>
+    <string name="check_local_ip_missing">No local IP address is saved, so it is unclear if the phone is on the same network. Add it to the device.</string>
+    <string name="check_away_without_wan">The phone is on another network and no WAN or DDNS address is saved. The packet cannot reach your home.</string>
+    <string name="check_wan_private">The WAN address is a home network address. From outside you need the public address of your router.</string>
+    <string name="check_wan_carrier_nat">The WAN address is shared by your provider or belongs to a VPN such as Tailscale. A wake packet cannot get in this way.</string>
+    <string name="check_wan_not_found">The WAN or DDNS name could not be found. Check the spelling and that the service is up to date.</string>
+    <string name="check_wan_needs_router">The packet goes over the internet. Your router must pass it on to the computer.</string>
+    <string name="step_cable">Use a network cable</string>
+    <string name="step_cable_desc">Most computers cannot wake over Wi-Fi. Connect a cable and save the MAC address of the wired card.</string>
+    <string name="step_bios_wake">Turn on Wake on LAN in the BIOS</string>
+    <string name="step_bios_wake_desc">Open the BIOS/UEFI menu at startup. Look for Wake on LAN, Power On by PCI-E, or Resume by LAN, and enable it.</string>
+    <string name="step_bios_deep_sleep">Turn off deep power saving in the BIOS</string>
+    <string name="step_bios_deep_sleep_desc">Disable ErP, EuP, or Deep Sleep. They cut power to the network card when the computer is off. Its network light should stay on.</string>
+    <string name="step_windows_adapter">Allow the network card to wake Windows</string>
+    <string name="step_windows_adapter_desc">Device Manager &gt; Network adapters &gt; your card &gt; Properties. Under Power Management, tick “Allow this device to wake the computer”. Under Advanced, enable “Wake on Magic Packet”.</string>
+    <string name="step_windows_fast_startup">Turn off Fast Startup</string>
+    <string name="step_windows_fast_startup_desc">Control Panel &gt; Power Options &gt; Choose what the power buttons do &gt; Change settings that are currently unavailable. Clear “Turn on fast startup”, save, and shut down once.</string>
+    <string name="step_linux_enable">Turn on Wake on LAN in Linux</string>
+    <string name="step_linux_enable_desc">Run “sudo ethtool eth0”. “Wake-on” must show g. If it does not, run “sudo ethtool -s eth0 wol g”. Replace eth0 with your card; “ip link” lists them.</string>
+    <string name="step_linux_keep">Keep the Linux setting after a restart</string>
+    <string name="step_linux_keep_desc">The setting is often lost at restart. With NetworkManager, run: sudo nmcli connection modify “NAME” 802-3-ethernet.wake-on-lan magic. “nmcli connection” shows the name.</string>
+    <string name="step_mac_wake">Turn on “Wake for network access”</string>
+    <string name="step_mac_wake_desc">System Settings &gt; Energy. On a MacBook: Battery &gt; Options, with the charger connected.</string>
+    <string name="step_mac_only_sleep">Put the Mac to sleep, do not shut it down</string>
+    <string name="step_mac_only_sleep_desc">A Mac wakes over the network from sleep only. Once it is shut down, a wake packet does nothing.</string>
+    <string name="step_same_network">Join the main network, not the guest one</string>
+    <string name="step_same_network_desc">Guest networks and “AP isolation” or “client isolation” on the router block the packet between Wi-Fi and cable.</string>
+    <string name="step_router_forward">Forward the port on your router</string>
+    <string name="step_router_forward_desc">Forward the UDP port saved on the device (usually 9) to the local IP of the computer.</string>
+    <string name="step_router_fixed_address">Give the computer a fixed address</string>
+    <string name="step_router_fixed_address_desc">Reserve its IP address on the router. If waking stops working a few minutes after shutdown, the router has forgotten the computer: add a static ARP (IP–MAC binding) entry too.</string>
+    <string name="step_public_address">Check that you have a public address</string>
+    <string name="step_public_address_desc">Compare the WAN address shown on your router with a “what is my IP” site. If they differ, your provider shares one address between customers and nothing gets in from outside. Ask for a public IP.</string>
+    <string name="wake_test_title">Try it now</string>
+    <string name="wake_test_desc">Put the computer to sleep first and test that. If it works, shut it down, wait a minute, and test again. Keep this screen open.</string>
+    <string name="wake_test_start">Wake and wait</string>
+    <string name="wake_test_running">Waiting for an answer… %1$d / %2$d s</string>
+    <string name="wake_test_already_on">The computer is already on. Turn it off or put it to sleep, then try again.</string>
+    <string name="wake_test_woke">It works. The computer answered after %1$d seconds.</string>
+    <string name="wake_test_no_answer">No answer. If the computer did turn on, waking works and only the status check fails: edit the device and enter a TCP port that is open on it. If it stayed off, go on with the next step above.</string>
+
+    <!-- Relay -->
+    <string name="relay_title">Wake Through Another Device</string>
+    <string name="relay_desc_empty">A Raspberry Pi, a NAS, or a router that is always on can send the packet when you are away. Add it as a device with SSH first, then choose it here.</string>
+    <string name="relay_desc">When the phone is not on the same network, the app signs in to this device over SSH and sends the packet from there. No wake port has to be opened on the router.</string>
+    <string name="relay_none">None</string>
+    <string name="relay_command">Own Command (optional)</string>
+    <string name="relay_command_hint">Leave empty for Linux and macOS. For other systems write a command; {mac} becomes the MAC address.</string>
+    <string name="relay_test">Send Through This Device</string>
+    <string name="relay_test_ok">The device sent the packet.</string>
+    <string name="check_relay_used">The packet is sent from home, through the relay device you chose.</string>
+    <string name="step_use_relay">Or send the packet from inside your home</string>
+    <string name="step_use_relay_desc">If you have a Raspberry Pi, NAS, or router that is always on, choose it under “Wake Through Another Device” when you edit this computer. It works without a public address too, if the phone reaches it through a VPN such as Tailscale.</string>
+
+    <!-- Extra commands and wake notification -->
+    <string name="extra_commands">Extra Commands</string>
+    <string name="extra_commands_desc">Each one becomes a button on the card and runs over the same SSH sign-in.</string>
+    <string name="command_name">Button Name</string>
+    <string name="command_text">Command</string>
+    <string name="command_sleep">Sleep</string>
+    <string name="command_restart">Restart</string>
+    <string name="command_own">Own command</string>
+    <string name="command_confirm">Run this on %1$s?\n\n%2$s</string>
+    <string name="command_run">Run</string>
+    <string name="command_sent">“%1$s” was sent to %2$s</string>
+    <string name="command_failed">“%1$s” failed: %2$s</string>
+    <string name="wake_watch_title">Tell Me When It Is On</string>
+    <string name="wake_watch_desc">After a wake, wait for the computer to answer and send a notification. Works from widgets, the tile, and alarms too.</string>
+    <string name="wake_watch_waiting">Waiting for the computer</string>
+    <string name="wake_watch_on">It is on. It answered after %1$d seconds.</string>
+    <string name="wake_watch_already_on">It was already on.</string>
+    <string name="wake_watch_no_answer">No answer after two and a half minutes. Open “Why won\'t it wake?” from the card menu.</string>
+    <string name="notification_permission_needed">Allow notifications for MaiWoL in the phone settings first.</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_sending">Sending…</string>
+    <string name="tile_sent">Sent</string>
+    <string name="tile_failed">Not sent</string>
+
+    <!-- Status protocol and pasted keys -->
+    <string name="protocol_auto">Automatic</string>
+    <string name="protocol_reason_ssh">Now TCP, because SSH is set up.</string>
+    <string name="protocol_reason_port">Now TCP, because a port is entered.</string>
+    <string name="protocol_reason_webhook">Now TCP, because the webhook runs on this computer.</string>
+    <string name="protocol_reason_local">Now TCP, because it can tell whether the system is running.</string>
+    <string name="protocol_reason_internet">Now UDP, because there is only an internet address and no known port.</string>
+
+    <!-- Why a status was chosen -->
+    <string name="reason_ssh_identity">%1$s: SSH answered with the saved identity of this computer.</string>
+    <string name="reason_ssh_answer">%1$s: an SSH server answered. Its identity is not saved yet, so test the SSH sign-in once and save.</string>
+    <string name="reason_port_accepted">%1$s accepted a connection.</string>
+    <string name="reason_port_refused">%1$s refused the connection. Only a running system does that.</string>
+    <string name="reason_udp_answer">%1$s answered over UDP.</string>
+    <string name="reason_ping_only">%1$s answers ping, but no system does.</string>
+    <string name="reason_ssh_missing">%1$s: something is there, but SSH does not answer. Another device may have this address now.</string>
+    <string name="reason_other_computer">%1$s answers with a different SSH identity, so it is not this computer.</string>
+    <string name="reason_intercepted">%1$s: a VPN app or the provider answers in place of the computer.</string>
+    <string name="reason_own_address">The local IP is the address of this phone. Correct it.</string>
+    <string name="reason_only_at_home">A local IP cannot be reached over mobile data. Add an internet address or use a VPN.</string>
+    <string name="reason_no_address">No address to check. Enter a local IP or an internet address.</string>
+    <string name="reason_silent">No answer from %1$s.</string>
+    <string name="connection_check_desc_tv">On: the screen of the TV is on. Off: the TV is in standby. Unreachable: nothing answers.</string>
+    <string name="protocol_reason_tv">Now TCP, because the TV itself says whether its screen is on.</string>
+    <string name="reason_tv_on">%1$s: the TV says its screen is on.</string>
+    <string name="reason_tv_standby">%1$s: the TV answers, but its screen is off.</string>
 </resources>

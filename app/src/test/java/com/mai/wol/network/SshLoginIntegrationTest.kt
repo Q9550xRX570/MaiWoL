@@ -196,6 +196,15 @@ class SshLoginIntegrationTest {
     }
 
     @Test
+    fun extraCommandRunsInsteadOfTheShutdownCommand() = runBlocking {
+        val result = ShutdownManager.executeCommand(device(), "systemctl suspend")
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf("systemctl suspend"), executedCommands.toList())
+        assertTrue(ShutdownManager.executeCommand(device(), DENIED_COMMAND).isFailure)
+    }
+
+    @Test
     fun firstSignInLearnsTheServerKeyAndLaterSignInsAcceptIt() = runBlocking {
         val learned = mutableListOf<String>()
         ShutdownManager.testSshConnection(device()) { learned.add(it) }.getOrThrow()
@@ -249,6 +258,20 @@ class SshLoginIntegrationTest {
         val result = ShutdownManager.testSshConnection(device().copy(sshHostKey = "bozuk"))
 
         assertTrue(result.exceptionOrNull()!!.message!!.contains("Sunucu kimliği değişmiş"))
+    }
+
+    @Test
+    fun statusCheckTellsThisServerFromAnotherWithoutSigningIn() = runBlocking {
+        var savedKey = ""
+        ShutdownManager.testSshConnection(device()) { savedKey = it }.getOrThrow()
+        val probes = NetworkProbes(PhoneNetwork(PhoneLink.LAN))
+        // The last hex digit belongs to the key itself, so this is a valid key of the same type.
+        val otherKey = savedKey.dropLast(1) + if (savedKey.last() == '0') '1' else '0'
+
+        assertEquals(SshAnswer.SAME_KEY, probes.ssh("127.0.0.1", server.port, savedKey))
+        assertEquals(SshAnswer.OTHER_KEY, probes.ssh("127.0.0.1", server.port, otherKey))
+        assertEquals(SshAnswer.UNVERIFIED, probes.ssh("127.0.0.1", server.port, ""))
+        assertTrue(executedCommands.isEmpty())
     }
 
     @Test

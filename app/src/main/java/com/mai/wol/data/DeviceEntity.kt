@@ -31,5 +31,13 @@ data class DeviceEntity(
     val sshHostKey: String = "",
     // LG webOS TV eşleşmesi: TV'nin verdiği anahtar ve sertifikasının SHA-256 özeti (hex)
     val tvClientKey: String = "",
-    val tvCertificate: String = ""
+    val tvCertificate: String = "",
+    // Durum kontrolü: "AUTO", "TCP" veya "UDP". Seçimi StatusProtocols yapar. Port tcpPort alanındadır; UDP'de boşsa WoL portu kullanılır.
+    val statusProtocol: String = "AUTO",
+    // Dışarıdayken paketi evden gönderecek kayıtlı cihazın id'si. 0 ise kullanılmaz.
+    val relayDeviceId: Long = 0,
+    // Boşsa hazır betik çalışır. {mac} yerine MAC adresi yazılır.
+    val relayCommand: String = "",
+    // Uyku, yeniden başlatma gibi ek SSH komutları. Biçimi DeviceCommand belirler.
+    val extraCommands: String = ""
 )

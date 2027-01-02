@@ -12,8 +12,11 @@ Wake a computer from your phone. The magic packet goes from your phone to your n
 ## What you can do
 
 - Wake one computer, or every computer in a group.
+- Away from home, send the packet from a Raspberry Pi, NAS, or router that is always on. The app signs in to it over SSH, so no wake port has to be open.
 - See whether it answered, and why the card says so.
-- Shut it down over SSH or a webhook, only if you set that up.
+- Find out why a computer does not wake: checks on the phone, steps for Windows, Linux, and macOS, and a live test.
+- Shut it down over SSH or a webhook, only if you set that up. Sleep, restart, and your own SSH commands get their own buttons.
+- Get a notification when the computer has started, if you turn it on.
 - Turn an LG webOS TV on and off.
 - Put the wake button on the home screen, in Quick Settings, on a schedule, or behind a Tasker intent.
 
@@ -25,9 +28,14 @@ A magic packet is six `0xFF` bytes and the MAC address repeated sixteen times. M
 
 ## Is it on?
 
-The card says on, off, or unreachable. Nothing else.
+Each computer is checked over TCP or UDP. The app picks one: TCP when SSH, a port, or a local address is set, and UDP when there is only an internet address. You can choose yourself.
 
-Enter a TCP port and that port is the check. Leave it empty and MaiWoL looks for a normal reply from the computer. One miss does not flip the card. A second miss does. Tapping the badge checks once and shows that result immediately.
+- TCP: **on** when an operating system answers, **off** when only ping does, **unreachable** when nothing does. Many computers do not answer ping once they are off, so they show as unreachable.
+  With SSH the app compares the saved server identity, so another device at the same address does not count. An internet address counts as on only through a port you entered or SSH, because the router answers on the others.
+  A paired LG TV says itself whether its screen is on. In standby it shows as off.
+- UDP: **reached** when anything answers, otherwise **unreachable**.
+
+One miss does not flip the card. A second miss does. Tapping the badge checks once and shows that result immediately.
 
 After a wake, MaiWoL asks again with the same check. An answer turns the card on. Two misses leave it off or unreachable.
 
@@ -45,7 +53,7 @@ On Wi-Fi at home the app uses the local address. On mobile data it uses the WAN 
 
 ## Close to hand
 
-- Groups you can reorder. Wake the whole group from the top bar.
+- Devices, groups, and alarms you can drag into your own order. Wake the whole group from the top bar.
 - A 2×1 card widget and a 1×1 wake icon. Quick Settings tile. Long-press shortcuts on the launcher icon.
 - A one-shot date or a weekly alarm. Alarms are restored after the phone reboots.
 - A background intent for Tasker, MacroDroid, or `adb`.
@@ -56,7 +64,7 @@ On Wi-Fi at home the app uses the local address. On mobile data it uses the WAN 
 
 Nothing is sent to MaiWoL. There is no tracker SDK and no ad SDK. Sockets open only to addresses you typed.
 
-A PIN or fingerprint can lock the app and the widgets. The PIN is stored as a SHA-256 hash. Card fields can be shown, masked, or hidden. Android backup and device transfer skip the device database and the PIN. Shutdown passwords, SSH keys, and the TV pairing key are encrypted in the device database with a key held by Android Keystore. Your own export is separate: plain JSON, which contains those passwords and keys in readable form, or a `.maiwol` file encrypted with AES-256-GCM.
+A PIN or fingerprint can lock the app and the widgets. The PIN is stored as a SHA-256 hash. Card fields can be shown, masked, or hidden. Android backup and device transfer skip the device database and the PIN. Shutdown passwords, SSH keys, and the TV pairing key are encrypted in the device database with a key held by Android Keystore. Your own export is separate: a `.maiwol` file encrypted with AES-256-GCM and your password, or plain JSON, where those passwords and keys are readable.
 
 ## Downloads (v2.2.5)
 

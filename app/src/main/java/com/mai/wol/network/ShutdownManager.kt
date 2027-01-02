@@ -9,6 +9,7 @@ import com.mai.wol.data.DeviceEntity
 import com.mai.wol.data.SecretCipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.Inet4Address
@@ -40,6 +41,7 @@ internal class SecretUnreadableException :
 object ShutdownManager {
 
     private const val COMMAND_WAIT_MS = 5000L
+    private const val RELAY_WAIT_MS = 10_000L
     private const val MAX_ERROR_TEXT = 200
 
     /**
@@ -59,11 +61,43 @@ object ShutdownManager {
         }
     }
 
+    /** Runs one of the device's extra commands. */
+    suspend fun executeCommand(
+        device: DeviceEntity,
+        command: String,
+        onHostKeyLearned: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runSsh(device, command, onHostKeyLearned)
+    }
+
     suspend fun testSshConnection(
         device: DeviceEntity,
         onHostKeyLearned: (String) -> Unit = {}
     ): Result<String> = withContext(Dispatchers.IO) {
         runSsh(device, command = null, onHostKeyLearned)
+    }
+
+    /** Signs in to [relay] and sends the magic packet for [target] from there. */
+    internal suspend fun wakeFrom(
+        relay: DeviceEntity,
+        target: DeviceEntity,
+        packetCount: Int,
+        onHostKeyLearned: (String) -> Unit
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (!relay.shutdownType.equals("SSH", ignoreCase = true)) {
+            return@withContext Result.failure(Exception("Bu cihazda SSH ayarlı değil."))
+        }
+        try {
+            if (target.relayCommand.isBlank()) {
+                val script = RelayScript.build(target, packetCount)
+                runSsh(relay, "sh", onHostKeyLearned, stdin = script, isRelay = true)
+            } else {
+                val command = RelayScript.customCommand(target.relayCommand, target.macAddress)
+                runSsh(relay, command, onHostKeyLearned, isRelay = true)
+            }
+        } catch (e: IllegalArgumentException) {
+            Result.failure(e)
+        }
     }
 
     /** OpenSSH style fingerprint (SHA256:...) of a saved server key, or blank if it is unreadable. */
@@ -105,7 +139,9 @@ object ShutdownManager {
     private fun runSsh(
         device: DeviceEntity,
         command: String?,
-        onHostKeyLearned: (String) -> Unit
+        onHostKeyLearned: (String) -> Unit,
+        stdin: String? = null,
+        isRelay: Boolean = false
     ): Result<String> {
         val username = device.shutdownUsername.trim()
         val port = if (device.shutdownPort > 0) device.shutdownPort else 22
@@ -143,7 +179,10 @@ object ShutdownManager {
         val candidateHosts = listOfNotNull(
             device.localIp.trim().takeIf { it.isNotBlank() },
             device.ipAddress.trim().takeIf { it.isNotBlank() && it != device.localIp.trim() }
-        ).distinct()
+        ).distinct().let { hosts ->
+            // A relay is used away from home, where the local address only costs time.
+            if (isRelay) hosts.reversed() else hosts
+        }
 
         if (candidateHosts.isEmpty()) {
             return Result.failure(Exception("Hedef IP veya Host adresi girilmedi."))
@@ -176,15 +215,17 @@ object ShutdownManager {
                 val errorOutput = BoundedOutputStream(MAX_ERROR_TEXT)
                 channel.setCommand(command)
                 channel.setErrStream(errorOutput)
+                stdin?.let { channel.setInputStream(ByteArrayInputStream(it.toByteArray(Charsets.UTF_8))) }
                 channel.connect(5000)
 
-                val deadline = System.currentTimeMillis() + COMMAND_WAIT_MS
+                val deadline = System.currentTimeMillis() + if (isRelay) RELAY_WAIT_MS else COMMAND_WAIT_MS
                 while (!channel.isClosed && System.currentTimeMillis() < deadline) {
                     Thread.sleep(100)
                 }
 
                 // -1: no exit code. The machine went down or is still busy, so the command was accepted.
-                val exitStatus = if (channel.isClosed) channel.exitStatus else -1
+                val finished = channel.isClosed
+                val exitStatus = if (finished) channel.exitStatus else -1
 
                 channel.disconnect()
                 session.disconnect()
@@ -193,6 +234,10 @@ object ShutdownManager {
                     val reason = errorOutput.toString("UTF-8").trim()
                     val detail = if (reason.isEmpty()) "" else ": $reason"
                     return Result.failure(Exception("Komut başarısız oldu (çıkış kodu $exitStatus)$detail"))
+                }
+                // A relay stays on, so silence means the packet was not sent.
+                if (isRelay && !finished) {
+                    return Result.failure(Exception("Komut zamanında bitmedi."))
                 }
                 return Result.success("Komut iletildi ($host): $command")
             } catch (e: Exception) {

@@ -10,10 +10,10 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.mai.wol.R
 import com.mai.wol.data.AppDatabase
+import com.mai.wol.network.DeviceWaker
 import com.mai.wol.network.WolManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -42,11 +42,11 @@ class WolAlarmReceiver : BroadcastReceiver() {
                     PowerManager.PARTIAL_WAKE_LOCK,
                     "MaiWoL:ScheduledWolWakeLock"
                 )?.apply {
-                    acquire(5000)
+                    acquire(DeviceWaker.WAKE_LOCK_MS)
                 }
 
                 var deviceName: String? = null
-                val result = withTimeoutOrNull(9000L) {
+                val result = withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                     val db = AppDatabase.getDatabase(context)
 
                     // Sonraki alarm paketten önce kurulur: DNS takılıp süre dolsa da haftalık alarm devam eder.
@@ -61,18 +61,11 @@ class WolAlarmReceiver : BroadcastReceiver() {
                         }
                     }
 
-                    val device = db.deviceDao().getDeviceById(deviceId) ?: return@withTimeoutOrNull null
+                    val device = db.deviceDao().getDeviceForWake(deviceId) ?: return@withTimeoutOrNull null
                     deviceName = device.name
                     val prefs = context.getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
 
-                    WolManager.sendMagicPacket(
-                        macAddress = device.macAddress,
-                        ipAddress = device.ipAddress,
-                        localIp = device.localIp,
-                        port = device.port,
-                        secureOnPassword = device.secureOnPassword,
-                        packetCount = prefs.getInt("packet_count", 3)
-                    )
+                    DeviceWaker.wake(context, device, prefs.getInt("packet_count", 3))
                 }
                 deviceName?.let { showNotification(context, wakeResultText(context, it, result)) }
             } catch (e: Exception) {
@@ -174,11 +167,11 @@ class WolAutomationReceiver : BroadcastReceiver() {
                         PowerManager.PARTIAL_WAKE_LOCK,
                         "MaiWoL:ExternalAutomationWakeLock"
                     )?.apply {
-                        acquire(5000)
+                        acquire(DeviceWaker.WAKE_LOCK_MS)
                     }
 
                     var sentDeviceName: String? = null
-                    val result = withTimeoutOrNull(9000L) {
+                    val result = withTimeoutOrNull(DeviceWaker.TIMEOUT_MS) {
                         val db = AppDatabase.getDatabase(context)
                         val prefs = context.getSharedPreferences("wol_settings", Context.MODE_PRIVATE)
                         val packetCount = intent.getStringExtra("packet_count")?.toIntOrNull()
@@ -187,7 +180,7 @@ class WolAutomationReceiver : BroadcastReceiver() {
                         val cleanRegex = Regex("[^a-fA-F0-9]")
                         fun clean(mac: String) = mac.replace(cleanRegex, "")
 
-                        val allDevices = db.deviceDao().getAllDevices().firstOrNull() ?: emptyList()
+                        val allDevices = db.deviceDao().getDevicesForWake()
 
                         val targetDevice = when {
                             rawDeviceId != -1L -> allDevices.firstOrNull { it.id == rawDeviceId }
@@ -198,14 +191,7 @@ class WolAutomationReceiver : BroadcastReceiver() {
 
                         if (targetDevice != null) {
                             sentDeviceName = targetDevice.name
-                            WolManager.sendMagicPacket(
-                                macAddress = targetDevice.macAddress,
-                                ipAddress = targetDevice.ipAddress,
-                                localIp = targetDevice.localIp,
-                                port = targetDevice.port,
-                                secureOnPassword = targetDevice.secureOnPassword,
-                                packetCount = packetCount
-                            )
+                            DeviceWaker.wake(context, targetDevice, packetCount)
                         } else if (!rawMac.isNullOrBlank()) {
                             sentDeviceName = rawMac
                             WolManager.sendMagicPacket(

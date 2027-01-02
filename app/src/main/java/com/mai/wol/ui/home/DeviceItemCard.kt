@@ -13,9 +13,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceEntity
 import com.mai.wol.network.DeviceStatus
 import com.mai.wol.network.LgTvManager
@@ -23,6 +25,7 @@ import com.mai.wol.network.StatusResult
 
 import com.mai.wol.R
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeviceItemCard(
     device: DeviceEntity,
@@ -35,13 +38,18 @@ fun DeviceItemCard(
     onRefreshStatus: () -> Unit,
     onSendWol: () -> Unit,
     onSendShutdown: () -> Unit,
+    onRunCommand: (DeviceCommand) -> Unit,
     onChangeGroupRequest: () -> Unit,
     onEditRequest: () -> Unit,
     onScheduleRequest: () -> Unit,
+    onWakeHelpRequest: () -> Unit,
     onDeleteRequest: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val isShutdownConfigured = device.shutdownType != "NONE"
+    val commands = remember(device.shutdownType, device.extraCommands) {
+        if (device.shutdownType == "SSH") DeviceCommand.decode(device.extraCommands) else emptyList()
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -143,6 +151,14 @@ fun DeviceItemCard(
                                 onScheduleRequest()
                             },
                             leadingIcon = { Icon(Icons.Default.Schedule, contentDescription = null) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.wake_help_title)) },
+                            onClick = {
+                                showMenu = false
+                                onWakeHelpRequest()
+                            },
+                            leadingIcon = { Icon(Icons.Default.HelpOutline, contentDescription = null) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.edit)) },
@@ -257,6 +273,20 @@ fun DeviceItemCard(
                     Text(text = stringResource(R.string.wake_up))
                 }
             }
+
+            if (commands.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    commands.forEach { command ->
+                        AssistChip(
+                            onClick = { onRunCommand(command) },
+                            label = { Text(command.name) }
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -287,6 +317,7 @@ fun DeviceStatusBadge(
     result: StatusResult,
     onRefresh: () -> Unit
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val (bgColor, textColor, text) = when (result.status) {
         DeviceStatus.ONLINE -> Triple(
             Color(0xFF4CAF50).copy(alpha = 0.15f),
@@ -294,9 +325,15 @@ fun DeviceStatusBadge(
             stringResource(R.string.status_online)
         )
 
+        DeviceStatus.REACHABLE -> Triple(
+            Color(0xFF4CAF50).copy(alpha = 0.15f),
+            Color(0xFF2E7D32),
+            stringResource(R.string.status_reachable)
+        )
+
         DeviceStatus.STANDBY -> Triple(
-            Color(0xFFFFB300).copy(alpha = 0.15f),
-            Color(0xFFE65100),
+            Color(0xFFE53935).copy(alpha = 0.32f),
+            if (isDark) Color(0xFFFFB4AB) else Color(0xFF8E0000),
             stringResource(R.string.status_standby)
         )
 

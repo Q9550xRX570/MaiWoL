@@ -211,9 +211,9 @@ class SshKeyAndStatusTest {
 
     @Test
     fun oneMissKeepsThePreviousStatus() {
-        val online = StatusResult(DeviceStatus.ONLINE, StatusReason.TCP_PORT, "445")
-        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.SAME_SUBNET_SILENT)
-        val unreachable = StatusResult(DeviceStatus.UNREACHABLE, StatusReason.NO_ROUTE)
+        val online = StatusResult(DeviceStatus.ONLINE, StatusReason.PORT_ACCEPTED, "445")
+        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.PING_ONLY)
+        val unreachable = StatusResult(DeviceStatus.UNREACHABLE, StatusReason.SILENT)
 
         val firstMiss = StatusResult.settle(online, offline, 0)
         assertEquals(online, firstMiss.result)
@@ -230,9 +230,9 @@ class SshKeyAndStatusTest {
 
     @Test
     fun onlineResultShowsImmediatelyAndClearsMisses() {
-        val udp = StatusResult(DeviceStatus.ONLINE, StatusReason.UDP_RESPONSE, "9")
-        val tcp = StatusResult(DeviceStatus.ONLINE, StatusReason.TCP_PORT, "445")
-        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.SAME_SUBNET_SILENT)
+        val udp = StatusResult(DeviceStatus.ONLINE, StatusReason.UDP_ANSWER, "9")
+        val tcp = StatusResult(DeviceStatus.ONLINE, StatusReason.PORT_ACCEPTED, "445")
+        val offline = StatusResult(DeviceStatus.STANDBY, StatusReason.PING_ONLY)
 
         val upgraded = StatusResult.settle(udp, tcp, 1)
         assertEquals(tcp, upgraded.result)
@@ -291,5 +291,35 @@ class SshKeyAndStatusTest {
             }
             assertFalse(DeviceStatusChecker.readSshBanner("127.0.0.1", server.localPort, 2000))
         }
+    }
+
+    private fun freeTcpPort(): Int = java.net.ServerSocket(0).use { it.localPort }
+
+    @Test
+    fun refusalIsToldApartFromSilence() = runBlocking {
+        val port = freeTcpPort()
+        assertEquals(false, DeviceStatusChecker.isTcpOpen("127.0.0.1", port, 500))
+        assertEquals(DeviceStatusChecker.TcpAnswer.REFUSED, DeviceStatusChecker.askTcp("127.0.0.1", port, 500))
+    }
+
+    @Test
+    fun closedUdpPortStillProvesTheComputerIsThere() = runBlocking {
+        val port = java.net.DatagramSocket(0).use { it.localPort }
+        assertEquals(true, DeviceStatusChecker.isUdpReachable("127.0.0.1", port, 800))
+    }
+
+    @Test
+    fun silentUdpPortIsNotReachable() = runBlocking {
+        java.net.DatagramSocket(0, java.net.InetAddress.getByName("127.0.0.1")).use { silent ->
+            assertEquals(false, DeviceStatusChecker.isUdpReachable("127.0.0.1", silent.localPort, 400))
+        }
+    }
+
+    @Test
+    fun reachableShowsImmediatelyLikeOnline() {
+        val settled = StatusResult.settle(
+            StatusResult(DeviceStatus.UNREACHABLE), StatusResult(DeviceStatus.REACHABLE), 0
+        )
+        assertEquals(DeviceStatus.REACHABLE, settled.result.status)
     }
 }
