@@ -1,1 +1,1 @@
-MaiWoL
+MaiWoL: Wake on LAN

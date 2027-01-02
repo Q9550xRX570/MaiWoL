@@ -321,13 +321,13 @@ fun DeviceStatusBadge(
     val (bgColor, textColor, text) = when (result.status) {
         DeviceStatus.ONLINE -> Triple(
             Color(0xFF4CAF50).copy(alpha = 0.15f),
-            Color(0xFF2E7D32),
+            if (isDark) Color(0xFFA5D6A7) else Color(0xFF2E7D32),
             stringResource(R.string.status_online)
         )
 
         DeviceStatus.REACHABLE -> Triple(
             Color(0xFF4CAF50).copy(alpha = 0.15f),
-            Color(0xFF2E7D32),
+            if (isDark) Color(0xFFA5D6A7) else Color(0xFF2E7D32),
             stringResource(R.string.status_reachable)
         )
 
@@ -339,7 +339,7 @@ fun DeviceStatusBadge(
 
         DeviceStatus.UNREACHABLE -> Triple(
             Color(0xFFE57373).copy(alpha = 0.15f),
-            Color(0xFFC62828),
+            if (isDark) Color(0xFFEF9A9A) else Color(0xFFC62828),
             stringResource(R.string.status_unreachable)
         )
 

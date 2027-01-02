@@ -1,12 +1,18 @@
-# MaiWoL
+# MaiWoL: Wake on LAN for Android
 
-Wake a computer from your phone. The magic packet goes from your phone to your network. There is no account, no ad, and no analytics in the middle.
+MaiWoL is a free, open source Wake on LAN (WoL) app for Android. Wake a computer from your phone, see whether it is on, and shut it down over SSH. The magic packet goes from your phone to your network. There is no account, no ad, and no analytics in the middle.
 
 <p align="center">
   <a href="https://maiwol.com"><img src="https://img.shields.io/badge/Website-maiwol.com-0284C7?style=for-the-badge" alt="Website"></a>
   <a href="https://github.com/Q9550xRX570/MaiWoL/releases/tag/v2.2.5"><img src="https://img.shields.io/badge/Release-v2.2.5-38BDF8?style=for-the-badge" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563EB?style=for-the-badge" alt="GPL-3.0"></a>
   <a href="https://www.virustotal.com/gui/file/897adb1985be9683f3ef6708ac615540545bdd2df8cacaede3177c92f8a18d8c"><img src="https://img.shields.io/badge/VirusTotal-0%2F68_Clean-10B981?style=for-the-badge" alt="VirusTotal"></a>
+</p>
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="240" alt="Device cards with wake, shut down, sleep and restart buttons, dark theme">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="240" alt="Device cards, light theme">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="240" alt="Why won't it wake? checks and steps">
 </p>
 
 ## What you can do

@@ -33,7 +33,7 @@ send them back to sleep or shut down via SSH commands (a password or a pasted pr
 ## Links
 
 - [Source code](https://github.com/Q9550xRX570/MaiWoL)
-- [README](https://github.com/Q9550xRX570/MaiWoL/blob/main/README.md)
+- [README](https://github.com/Q9550xRX570/MaiWoL/blob/master/README.md)
 - [Releases / APKs](https://github.com/Q9550xRX570/MaiWoL/releases/latest)
-- [License (GPL-3.0)](https://github.com/Q9550xRX570/MaiWoL/blob/main/LICENSE)
+- [License (GPL-3.0)](https://github.com/Q9550xRX570/MaiWoL/blob/master/LICENSE)
 - [Website](https://maiwol.com)
