@@ -5,12 +5,15 @@
 MaiWoL wakes devices with UDP Magic Packets (with optional SecureOn password),
 verifies whether they came online through ICMP ping and common service-port
 checks (SMB 445, RPC 135, NetBIOS 139, RDP 3389, WSD 5357, SSH 22), and can
-send them back to sleep or shut down via SSH commands or HTTP webhooks.
+send them back to sleep or shut down via SSH commands (a password or a pasted private key) or HTTP webhooks. Phones without DocumentsUI can paste the key text that starts with -----BEGIN.
 
 ## Core features
 
 - Wake-on-LAN: local broadcast or WAN/DDNS unicast, 1–20 packet bursts, SecureOn support
 - Remote shutdown/sleep: SSH command execution or HTTP GET/POST webhooks
+- Wake relay: sends the packet over SSH from an always-on device (Raspberry Pi, NAS, router) when the phone is away
+- Extra SSH commands per device (sleep, restart, own commands), a "Why won't it wake?" helper, and a notification when a woken computer answers
+- LG webOS TVs: power off over the local network (SSAP, one-time pairing on the TV screen), power on with a Magic Packet
 - Status polling: ICMP ping plus multi-port service checks, tri-state (online/standby/unreachable)
 - Rootless MAC discovery via the Shizuku API (works around Android 10+ /proc/net/arp restrictions)
 - Device grouping, batch wake, home-screen widgets, and a Quick Settings tile

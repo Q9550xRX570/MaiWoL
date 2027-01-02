@@ -1,5 +1,6 @@
 package com.mai.wol.network
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -20,7 +21,8 @@ object WolManager {
         localIp: String = "",
         port: Int = 9,
         secureOnPassword: String? = null,
-        packetCount: Int = 1
+        packetCount: Int = 1,
+        waitForAll: Boolean = true
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val bytes = try {
             buildMagicPacket(macAddress, secureOnPassword)
@@ -35,6 +37,16 @@ object WolManager {
         }
 
         val countToSet = packetCount.coerceIn(1, 20)
+
+        if (!waitForAll) {
+            // At home the local packet is the one that counts. Looking up a DDNS name can take seconds,
+            // so that packet goes out on its own.
+            val sends = targets.map { host ->
+                CoroutineScope(Dispatchers.IO).async { sendToHost(host, bytes, port, countToSet) }
+            }
+            if (sends.first().await().isSuccess) return@withContext Result.success(Unit)
+            sends.forEach { it.cancel() }
+        }
 
         val results = coroutineScope {
             targets.map { targetHost ->

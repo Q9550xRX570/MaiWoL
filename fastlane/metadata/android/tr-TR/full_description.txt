@@ -1,6 +1,6 @@
 MaiWoL, bilgisayarı telefondan uyandırır. Sihirli paket telefondan senin ağına gider. Arada hesap, reklam ve izleyici yoktur.
 
-2.2.5'te yeni: Kart açık, kapalı ya da ulaşılamadı der. Seçtiğin paket sayısı yerel ağa gider. WAN ya da DDNS adresi kayıtlıysa aynı sayı oraya da gider. Sürüm satırı 16 Ekim Edition yazar.
+2.3.0'da yeni: Bilgisayar ya da LG TV ekleme, evdeki Raspberry Pi, NAS ya da modem üzerinden uyandırma, uyanmayan bilgisayar için yardım, uyku ve yeniden başlatma gibi SSH düğmeleri, bilgisayar açılınca bildirim, SSH anahtarı yapıştırma. TCP/UDP durumu nedenini söyler. Şifre ve anahtarlar şifreli saklanır, farklı SSH sunucusu reddedilir. Şifreli yedek parola kullanır. Kart sürükleme, kutucuk, zamanlama ve kilitliyken içe aktarma düzeldi.
 
 Neler var:
 • Bir bilgisayarı ya da bir gruptakilerin hepsini uyandırma
@@ -8,7 +8,8 @@ Neler var:
 • İsteğe bağlı SecureOn parolası
 • Açık, kapalı ya da ulaşılamadı
 • İstersen SSH ya da HTTP webhook ile kapatma
-• SSH'ye parola ya da anahtar dosyasıyla girme ve önce deneme
+• SSH'ye parola ya da özel anahtarla (yapıştırarak veya dosyadan) girme ve önce deneme
+• Bir kez eşleştirdikten sonra LG webOS TV'yi açma ve kapatma
 • Ana ekran widget'ları, Hızlı Ayarlar karosu ve başlatıcı kısayolları
 • Tek seferlik ya da haftalık alarm. Telefon yeniden açılınca alarmlar geri gelir
 • Tasker, MacroDroid ve adb intent'leri

@@ -7,32 +7,40 @@ plugins {
 
 android {
     namespace = "com.mai.wol"
-    compileSdk = 35
+    compileSdk = 36
 
-    val appVersionName = "2.2.5"
-    val octoberEdition = "16 October Edition"
-    val ekimEdition = "16 Ekim Edition"
+    val appVersionName = "2.3.0"
+    val englishEdition = "29 December Edition"
+    val turkishEdition = "29 Aralık Edition"
 
     defaultConfig {
         applicationId = "com.mai.wol"
 
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
 
-        versionCode = 11
+        versionCode = 15
         versionName = appVersionName
-        resValue("string", "version_edition", "v$appVersionName $octoberEdition")
-        resValue("string", "version_edition_tr", "v$appVersionName $ekimEdition")
+        resValue("string", "version_edition", "v$appVersionName $englishEdition")
+        resValue("string", "version_edition_tr", "v$appVersionName $turkishEdition")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     splits {
         abi {
-            isEnable = true
+            // APK bölme, Play için üretilen AAB derlemesini bozar. Play cihaza göre bölmeyi kendisi yapar.
+            isEnable = gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
+        }
+    }
+
+    bundle {
+        // Dil uygulama içinden seçiliyor; Play yalnızca telefonun dilini indirirse seçim çalışmaz.
+        language {
+            enableSplit = false
         }
     }
 
@@ -100,8 +108,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    implementation("com.github.mwiede:jsch:0.2.20")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
+    implementation("com.github.mwiede:jsch:2.28.10")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
@@ -117,6 +125,8 @@ dependencies {
     testImplementation("org.apache.sshd:sshd-core:2.14.0")
     testImplementation("net.i2p.crypto:eddsa:0.3.0")
     testImplementation("org.slf4j:slf4j-nop:1.7.36")
+    testImplementation("org.json:json:20240303")
+    testImplementation("org.java-websocket:Java-WebSocket:1.5.7")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

@@ -6,15 +6,14 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -27,12 +26,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -43,8 +39,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.ui.common.ReorderableItem
+import com.mai.wol.ui.common.moved
+import com.mai.wol.ui.common.rememberReorderState
 import com.mai.wol.network.StatusResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -55,7 +54,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 
 import com.mai.wol.R
 import com.mai.wol.MainViewModel
+import com.mai.wol.ui.diagnostics.WakeHelpScreen
 import com.mai.wol.ui.device.AddOrEditDeviceDialog
+import com.mai.wol.ui.device.DeviceTypeDialog
 import com.mai.wol.ui.schedule.DeviceSchedulesDialog
 import com.mai.wol.ui.settings.AdvancedFeaturesScreen
 import com.mai.wol.ui.settings.CardCustomizationDialog
@@ -91,6 +92,7 @@ fun HomeScreen(
     val cardPortDisplay by viewModel.cardPortDisplay.collectAsState()
 
     var showAdvancedScreen by remember { mutableStateOf(false) }
+    var wakeHelpDevice by remember { mutableStateOf<DeviceEntity?>(null) }
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -107,22 +109,19 @@ fun HomeScreen(
     }
 
     var currentGroupsList by remember(allGroups) { mutableStateOf(allGroups) }
-    var draggedGroupIndex by remember { mutableStateOf<Int?>(null) }
-    var dragGroupAccumulatedOffset by remember { mutableFloatStateOf(0f) }
-
-    fun moveGroupItem(fromIndex: Int, toIndex: Int) {
-        if (fromIndex in currentGroupsList.indices && toIndex in currentGroupsList.indices) {
-            currentGroupsList = currentGroupsList.toMutableList().apply {
-                val item = removeAt(fromIndex)
-                add(toIndex, item)
-            }
-        }
-    }
+    val groupListState = rememberLazyListState()
+    val groupReorderState = rememberReorderState(
+        listState = groupListState,
+        keys = currentGroupsList,
+        onMove = { from, to -> currentGroupsList = currentGroupsList.moved(from as String, to as String) },
+        onDrop = { viewModel.updateGroupsOrder(currentGroupsList) }
+    )
 
     var showAddGroupDialog by remember { mutableStateOf(false) }
     var groupToManage by remember { mutableStateOf<String?>(null) }
     var deviceToChangeGroup by remember { mutableStateOf<DeviceEntity?>(null) }
     var deviceToShutdown by remember { mutableStateOf<DeviceEntity?>(null) }
+    var commandToRun by remember { mutableStateOf<Pair<DeviceEntity, DeviceCommand>?>(null) }
 
     LaunchedEffect(devices, statusCheckInterval, lifecycleOwner) {
         if (statusCheckInterval > 0) {
@@ -151,13 +150,20 @@ fun HomeScreen(
         return
     }
 
+    wakeHelpDevice?.let { device ->
+        BackHandler { wakeHelpDevice = null }
+        WakeHelpScreen(
+            device = device,
+            packetCount = packetCount,
+            onBack = { wakeHelpDevice = null }
+        )
+        return
+    }
+
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
 
     var currentList by remember(devices) { mutableStateOf(devices) }
-    var draggedIndex by remember { mutableStateOf<Int?>(null) }
-    var dragAccumulatedOffset by remember { mutableFloatStateOf(0f) }
-
     val focusManager = LocalFocusManager.current
     val isImeVisible = WindowInsets.isImeVisible
 
@@ -192,16 +198,20 @@ fun HomeScreen(
         }
     }
 
-    fun moveItem(fromIndex: Int, toIndex: Int) {
-        if (fromIndex in currentList.indices && toIndex in currentList.indices) {
-            currentList = currentList.toMutableList().apply {
-                val item = removeAt(fromIndex)
-                add(toIndex, item)
-            }
-        }
-    }
+    val deviceListState = rememberLazyListState()
+    val deviceReorderState = rememberReorderState(
+        listState = deviceListState,
+        keys = filteredDevices.map { it.id },
+        onMove = { from, to ->
+            val byId = currentList.associateBy { it.id }
+            currentList = currentList.map<DeviceEntity, Any> { it.id }.moved(from, to).mapNotNull { byId[it] }
+        },
+        onDrop = { viewModel.updateDeviceOrder(currentList.map { it.id }) }
+    )
 
     var showAddDialog by remember { mutableStateOf(false) }
+    var showDeviceTypeDialog by remember { mutableStateOf(false) }
+    var addAsTv by remember { mutableStateOf(false) }
     var deviceToEdit by remember { mutableStateOf<DeviceEntity?>(null) }
     var deviceToDelete by remember { mutableStateOf<DeviceEntity?>(null) }
     var deviceToSchedule by remember { mutableStateOf<DeviceEntity?>(null) }
@@ -447,6 +457,7 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
 
                                     LazyRow(
+                                        state = groupListState,
                                         modifier = Modifier.weight(1f),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -473,64 +484,18 @@ fun HomeScreen(
                                             )
                                         }
 
-                                        itemsIndexed(currentGroupsList, key = { _, groupName -> groupName }) { index, groupName ->
-                                            val isDragging = (draggedGroupIndex == index)
+                                        items(currentGroupsList, key = { it }) { groupName ->
                                             val isSelected = selectedGroup.equals(groupName, ignoreCase = true)
                                             val count = devices.count { it.groupName.equals(groupName, ignoreCase = true) }
                                             val groupLabel = if (hideGroupCounts) groupName else "$groupName ($count)"
 
-                                            val groupElevation by animateDpAsState(
-                                                targetValue = if (isDragging) 6.dp else 0.dp,
-                                                label = "groupElevation"
-                                            )
-                                            val groupScale by animateFloatAsState(
-                                                targetValue = if (isDragging) 1.08f else 1.0f,
-                                                label = "groupScale"
-                                            )
-
-                                            val density = LocalContext.current.resources.displayMetrics.density
-                                            val swapThresholdX = 65f * density
-
-                                            Box(
-                                                modifier = Modifier
-                                                    .zIndex(if (isDragging) 10f else 1f)
-                                                    .graphicsLayer {
-                                                        scaleX = groupScale
-                                                        scaleY = groupScale
-                                                        translationX = if (isDragging) dragGroupAccumulatedOffset else 0f
-                                                    }
-                                                    .shadow(groupElevation, shape = CircleShape)
-                                                    .pointerInput(Unit) {
-                                                        detectDragGesturesAfterLongPress(
-                                                            onDragStart = {
-                                                                draggedGroupIndex = index
-                                                                dragGroupAccumulatedOffset = 0f
-                                                            },
-                                                            onDrag = { change, dragAmount ->
-                                                                change.consume()
-                                                                dragGroupAccumulatedOffset += dragAmount.x
-
-                                                                if (dragGroupAccumulatedOffset > swapThresholdX && index < currentGroupsList.size - 1) {
-                                                                    moveGroupItem(index, index + 1)
-                                                                    draggedGroupIndex = index + 1
-                                                                    dragGroupAccumulatedOffset -= swapThresholdX
-                                                                } else if (dragGroupAccumulatedOffset < -swapThresholdX && index > 0) {
-                                                                    moveGroupItem(index, index - 1)
-                                                                    draggedGroupIndex = index - 1
-                                                                    dragGroupAccumulatedOffset += swapThresholdX
-                                                                }
-                                                            },
-                                                            onDragEnd = {
-                                                                draggedGroupIndex = null
-                                                                dragGroupAccumulatedOffset = 0f
-                                                                viewModel.updateGroupsOrder(currentGroupsList)
-                                                            },
-                                                            onDragCancel = {
-                                                                draggedGroupIndex = null
-                                                                dragGroupAccumulatedOffset = 0f
-                                                            }
-                                                        )
-                                                    }
+                                            ReorderableItem(
+                                                state = groupReorderState,
+                                                key = groupName,
+                                                shape = CircleShape,
+                                                orientation = Orientation.Horizontal,
+                                                liftedScale = 1.08f,
+                                                liftedElevation = 6.dp
                                             ) {
                                                 FilterChip(
                                                     selected = isSelected,
@@ -603,7 +568,7 @@ fun HomeScreen(
                         )
                     },
                     floatingActionButton = {
-                        FloatingActionButton(onClick = { showAddDialog = true }) {
+                        FloatingActionButton(onClick = { showDeviceTypeDialog = true }) {
                             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_device))
                         }
                     }
@@ -711,71 +676,18 @@ fun HomeScreen(
                                     style = MaterialTheme.typography.bodyLarge
                                 )
                             } else {
-                                val density = context.resources.displayMetrics.density
-                                val swapThreshold = 130f * density
-
                                 LazyColumn(
+                                    state = deviceListState,
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    itemsIndexed(filteredDevices, key = { _, item -> item.id }) { index, device ->
-                                        val isDragging = (draggedIndex == index)
-                                        val canDrag = searchQuery.isBlank()
-
-                                        val elevation by animateDpAsState(
-                                            targetValue = if (isDragging) 8.dp else 0.dp,
-                                            label = "elevation"
-                                        )
-                                        val scale by animateFloatAsState(
-                                            targetValue = if (isDragging) 1.03f else 1.0f,
-                                            label = "scale"
-                                        )
-
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .zIndex(if (isDragging) 10f else 1f)
-                                                .graphicsLayer {
-                                                    scaleX = scale
-                                                    scaleY = scale
-                                                    translationY = if (isDragging) dragAccumulatedOffset else 0f
-                                                }
-                                                .shadow(elevation, shape = MaterialTheme.shapes.medium)
-                                                .then(
-                                                    if (canDrag) {
-                                                        Modifier.pointerInput(Unit) {
-                                                            detectDragGesturesAfterLongPress(
-                                                                onDragStart = {
-                                                                    draggedIndex = index
-                                                                    dragAccumulatedOffset = 0f
-                                                                },
-                                                                onDrag = { change, dragAmount ->
-                                                                    change.consume()
-                                                                    dragAccumulatedOffset += dragAmount.y
-
-                                                                    if (dragAccumulatedOffset > swapThreshold && index < currentList.size - 1) {
-                                                                        moveItem(index, index + 1)
-                                                                        draggedIndex = index + 1
-                                                                        dragAccumulatedOffset -= swapThreshold
-                                                                    } else if (dragAccumulatedOffset < -swapThreshold && index > 0) {
-                                                                        moveItem(index, index - 1)
-                                                                        draggedIndex = index - 1
-                                                                        dragAccumulatedOffset += swapThreshold
-                                                                    }
-                                                                },
-                                                                onDragEnd = {
-                                                                    draggedIndex = null
-                                                                    dragAccumulatedOffset = 0f
-                                                                },
-                                                                onDragCancel = {
-                                                                    draggedIndex = null
-                                                                    dragAccumulatedOffset = 0f
-                                                                }
-                                                            )
-                                                        }
-                                                    } else Modifier
-                                                )
+                                    items(filteredDevices, key = { it.id }) { device ->
+                                        ReorderableItem(
+                                            state = deviceReorderState,
+                                            key = device.id,
+                                            shape = MaterialTheme.shapes.medium,
+                                            enabled = searchQuery.isBlank()
                                         ) {
                                             DeviceItemCard(
                                                 device = device,
@@ -799,9 +711,11 @@ fun HomeScreen(
                                                 onSendShutdown = {
                                                     deviceToShutdown = device
                                                 },
+                                                onRunCommand = { commandToRun = device to it },
                                                 onChangeGroupRequest = { deviceToChangeGroup = device },
                                                 onEditRequest = { deviceToEdit = device },
                                                 onScheduleRequest = { deviceToSchedule = device },
+                                                onWakeHelpRequest = { wakeHelpDevice = device },
                                                 onDeleteRequest = { deviceToDelete = device }
                                             )
                                         }
@@ -811,12 +725,26 @@ fun HomeScreen(
                         }
                     }
 
+                    if (showDeviceTypeDialog) {
+                        DeviceTypeDialog(
+                            onDismiss = { showDeviceTypeDialog = false },
+                            onSelected = { isTv ->
+                                addAsTv = isTv
+                                showDeviceTypeDialog = false
+                                showAddDialog = true
+                            }
+                        )
+                    }
+
                     if (showAddDialog) {
                         AddOrEditDeviceDialog(
                             deviceToEdit = null,
                             useShizuku = isShizukuEnabled,
                             existingGroups = allGroups,
                             defaultGroup = selectedGroup,
+                            addAsTv = addAsTv,
+                            relayCandidates = devices.filter { it.shutdownType == "SSH" },
+                            onTestRelay = viewModel::testRelay,
                             onDismiss = { showAddDialog = false },
                             onConfirm = { newDevice ->
                                 viewModel.addDevice(newDevice)
@@ -831,6 +759,8 @@ fun HomeScreen(
                             useShizuku = isShizukuEnabled,
                             existingGroups = allGroups,
                             defaultGroup = device.groupName,
+                            relayCandidates = devices.filter { it.shutdownType == "SSH" && it.id != device.id },
+                            onTestRelay = viewModel::testRelay,
                             onDismiss = { deviceToEdit = null },
                             onConfirm = { updatedDevice ->
                                 viewModel.updateDevice(updatedDevice)
@@ -873,6 +803,37 @@ fun HomeScreen(
                             },
                             dismissButton = {
                                 TextButton(onClick = { deviceToShutdown = null }) {
+                                    Text(stringResource(R.string.cancel))
+                                }
+                            }
+                        )
+                    }
+
+                    commandToRun?.let { (target, command) ->
+                        AlertDialog(
+                            onDismissRequest = { commandToRun = null },
+                            title = { Text(command.name) },
+                            text = { Text(stringResource(R.string.command_confirm, target.name, command.command)) },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        commandToRun = null
+                                        viewModel.runCommand(target, command) { success, error ->
+                                            val text = if (success) {
+                                                context.getString(R.string.command_sent, command.name, target.name)
+                                            } else {
+                                                context.getString(R.string.command_failed, command.name, error ?: "")
+                                            }
+                                            Toast.makeText(context, text, if (success) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                                            viewModel.refreshDeviceStatus(context, target)
+                                        }
+                                    }
+                                ) {
+                                    Text(stringResource(R.string.command_run))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { commandToRun = null }) {
                                     Text(stringResource(R.string.cancel))
                                 }
                             }

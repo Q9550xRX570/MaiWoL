@@ -66,6 +66,16 @@ object AlarmScheduler {
         }
     }
 
+    /** Tek seferlik zamanın geçmişte kalması: böyle bir alarm hiç çalmaz. */
+    fun isExpired(schedule: ScheduleEntity, now: Long = System.currentTimeMillis()): Boolean =
+        schedule.isOneTime && schedule.targetDateMillis != null && schedule.targetDateMillis <= now
+
+    fun canScheduleExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return true
+        return alarmManager.canScheduleExactAlarms()
+    }
+
     fun cancelAlarm(context: Context, scheduleId: Long) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val intent = Intent(context, WolAlarmReceiver::class.java)

@@ -3,16 +3,20 @@ package com.mai.wol
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mai.wol.automation.AlarmScheduler
 import com.mai.wol.automation.ShortcutHelper
+import com.mai.wol.automation.WakeWatchService
 import com.mai.wol.automation.WolTileService
 import com.mai.wol.data.BackupData
 import com.mai.wol.data.BackupManager
+import com.mai.wol.data.DeviceCommand
 import com.mai.wol.data.DeviceDao
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.data.SavedOrder
 import com.mai.wol.data.ScheduleDao
 import com.mai.wol.data.ScheduleEntity
 import com.mai.wol.network.DeviceStatus
@@ -20,9 +24,10 @@ import com.mai.wol.network.DeviceStatusChecker
 import com.mai.wol.network.SettledStatus
 import com.mai.wol.network.StatusResult
 import com.mai.wol.network.ShutdownManager
-import com.mai.wol.network.WolManager
+import com.mai.wol.network.DeviceWaker
 import com.mai.wol.widget.DeviceIconWidgetProvider
 import com.mai.wol.widget.DeviceWidgetProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -31,10 +36,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainViewModel(
     private val deviceDao: DeviceDao,
@@ -43,7 +51,11 @@ class MainViewModel(
     private val appContext: Context
 ) : ViewModel() {
 
+    private val deviceOrder = MutableStateFlow(SavedOrder.parse(sharedPreferences.getString(SavedOrder.DEVICES, null)))
+    private val scheduleOrder = MutableStateFlow(SavedOrder.parse(sharedPreferences.getString(SavedOrder.SCHEDULES, null)))
+
     val devices: StateFlow<List<DeviceEntity>> = deviceDao.getAllDevices()
+        .combine(deviceOrder) { list, order -> SavedOrder.sort(list, order) { it.id } }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -51,6 +63,7 @@ class MainViewModel(
         )
 
     val allSchedules: StateFlow<List<ScheduleEntity>> = scheduleDao.getAllSchedules()
+        .combine(scheduleOrder, ::sortSchedules)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -110,6 +123,14 @@ class MainViewModel(
 
     private val _totalPacketsSent = MutableStateFlow(sharedPreferences.getInt("total_packets_sent", 0))
     val totalPacketsSent: StateFlow<Int> = _totalPacketsSent.asStateFlow()
+
+    private val _notifyWhenOn = MutableStateFlow(sharedPreferences.getBoolean(WakeWatchService.PREF_ENABLED, false))
+    val notifyWhenOn: StateFlow<Boolean> = _notifyWhenOn.asStateFlow()
+
+    fun setNotifyWhenOn(enabled: Boolean) {
+        _notifyWhenOn.value = enabled
+        sharedPreferences.edit().putBoolean(WakeWatchService.PREF_ENABLED, enabled).apply()
+    }
 
     private val _isShizukuEnabled = MutableStateFlow(sharedPreferences.getBoolean("use_shizuku", false))
     val isShizukuEnabled: StateFlow<Boolean> = _isShizukuEnabled.asStateFlow()
@@ -251,6 +272,9 @@ class MainViewModel(
     fun updateDevice(device: DeviceEntity) {
         viewModelScope.launch {
             deviceDao.updateDevice(device)
+            // Eski adresle süren kontrolün sonucu artık geçersiz.
+            statusJobs.remove(device.id)?.cancel()
+            statusMisses.remove(device.id)
             if (device.groupName.isNotBlank()) {
                 addGroup(device.groupName)
             }
@@ -266,6 +290,7 @@ class MainViewModel(
         wakeWatches.remove(device.id)
         viewModelScope.launch {
             deviceDao.deleteDevice(device)
+            deviceDao.clearRelay(device.id)
             DeviceWidgetProvider.updateAllWidgets(appContext)
             DeviceIconWidgetProvider.updateAllWidgets(appContext)
             WolTileService.requestUpdate(appContext)
@@ -285,6 +310,8 @@ class MainViewModel(
 
     private fun startStatusCheck(context: Context, device: DeviceEntity, replace: Boolean) {
         if (!replace && device.id in wakeWatches) return
+        // Süren kontrol bitmeden yenisi başlatılırsa yavaş kontroller hiç sonuç veremez.
+        if (!replace && statusJobs[device.id]?.isActive == true) return
         if (replace) wakeWatches.remove(device.id)
         statusJobs[device.id]?.cancel()
         statusJobs[device.id] = viewModelScope.launch {
@@ -320,7 +347,7 @@ class MainViewModel(
                     if (!isActive) return@launch
                     last = DeviceStatusChecker.checkStatus(appContext, device)
                     if (!isActive) return@launch
-                    if (last.status == DeviceStatus.ONLINE) {
+                    if (last.status.answered) {
                         statusMisses[device.id] = 0
                         _deviceStatuses.update { it + (device.id to last) }
                         return@launch
@@ -336,7 +363,26 @@ class MainViewModel(
     }
 
     fun getSchedulesForDevice(deviceId: Long): Flow<List<ScheduleEntity>> {
-        return scheduleDao.getSchedulesForDevice(deviceId)
+        return scheduleDao.getSchedulesForDevice(deviceId).combine(scheduleOrder, ::sortSchedules)
+    }
+
+    private fun sortSchedules(list: List<ScheduleEntity>, order: List<Long>): List<ScheduleEntity> =
+        SavedOrder.sort(list, order, newFirst = true) { it.id }
+
+    fun updateDeviceOrder(ids: List<Long>) {
+        deviceOrder.value = ids
+        sharedPreferences.edit().putString(SavedOrder.DEVICES, SavedOrder.format(ids)).apply()
+        WolTileService.requestUpdate(appContext)
+    }
+
+    /** [ids] may be the schedules of one device only. */
+    fun updateScheduleOrder(ids: List<Long>) {
+        viewModelScope.launch {
+            val all = sortSchedules(scheduleDao.getAllSchedules().first(), scheduleOrder.value).map { it.id }
+            val order = SavedOrder.merge(all, ids.filter(all::contains))
+            scheduleOrder.value = order
+            sharedPreferences.edit().putString(SavedOrder.SCHEDULES, SavedOrder.format(order)).apply()
+        }
     }
 
     fun saveSchedule(context: Context, schedule: ScheduleEntity) {
@@ -359,6 +405,10 @@ class MainViewModel(
     }
 
     fun toggleSchedule(context: Context, schedule: ScheduleEntity, isEnabled: Boolean) {
+        if (isEnabled && AlarmScheduler.isExpired(schedule)) {
+            Toast.makeText(context, context.getString(R.string.schedule_time_in_past), Toast.LENGTH_LONG).show()
+            return
+        }
         viewModelScope.launch {
             val updated = schedule.copy(isEnabled = isEnabled)
             scheduleDao.updateSchedule(updated)
@@ -373,14 +423,7 @@ class MainViewModel(
     fun sendWol(device: DeviceEntity, onResult: (Boolean, String?) -> Unit) {
         viewModelScope.launch {
             val currentPacketCount = _packetCount.value
-            val result = WolManager.sendMagicPacket(
-                macAddress = device.macAddress,
-                ipAddress = device.ipAddress,
-                localIp = device.localIp,
-                port = device.port,
-                secureOnPassword = device.secureOnPassword,
-                packetCount = currentPacketCount
-            )
+            val result = DeviceWaker.wake(appContext, device, currentPacketCount)
             result.fold(
                 onSuccess = {
                     val newWakeUps = _totalWakeUps.value + 1
@@ -399,6 +442,10 @@ class MainViewModel(
         }
     }
 
+    /** Always goes through the relay, so it can be tried at home as well. */
+    suspend fun testRelay(device: DeviceEntity): Result<Unit> =
+        DeviceWaker.wakeThroughRelay(deviceDao, device, _packetCount.value)
+
     fun sendShutdown(device: DeviceEntity, onResult: (Boolean, String?) -> Unit) {
         viewModelScope.launch {
             val result = ShutdownManager.executeShutdown(device) { hostKey ->
@@ -411,6 +458,15 @@ class MainViewModel(
         }
     }
 
+    fun runCommand(device: DeviceEntity, command: DeviceCommand, onResult: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            val result = ShutdownManager.executeCommand(device, command.command) { hostKey ->
+                viewModelScope.launch { deviceDao.saveSshHostKeyIfMissing(device.id, hostKey) }
+            }
+            onResult(result.isSuccess, result.exceptionOrNull()?.message)
+        }
+    }
+
     fun wakeAllDevices(deviceList: List<DeviceEntity>, onComplete: (Int, Int) -> Unit) {
         viewModelScope.launch {
             val currentPacketCount = _packetCount.value
@@ -419,14 +475,7 @@ class MainViewModel(
 
             val woke = mutableListOf<DeviceEntity>()
             deviceList.forEachIndexed { index, device ->
-                val result = WolManager.sendMagicPacket(
-                    macAddress = device.macAddress,
-                    ipAddress = device.ipAddress,
-                    localIp = device.localIp,
-                    port = device.port,
-                    secureOnPassword = device.secureOnPassword,
-                    packetCount = currentPacketCount
-                )
+                val result = DeviceWaker.wake(appContext, device, currentPacketCount)
                 result.fold(
                     onSuccess = {
                         successCount++
@@ -455,10 +504,36 @@ class MainViewModel(
         }
     }
 
+    fun exportBackupToDownloads(
+        context: Context,
+        fileName: String,
+        password: String? = null,
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val currentDevices = deviceDao.getAllDevices().firstOrNull() ?: emptyList()
+                val currentSchedules = scheduleDao.getAllSchedules().firstOrNull() ?: emptyList()
+                val saved = withContext(Dispatchers.IO) {
+                    val jsonContent = BackupManager.exportBackupToJson(currentDevices, currentSchedules, password)
+                    BackupManager.writeToDownloads(context, fileName, jsonContent)
+                }
+                if (saved != null) {
+                    onSuccess(saved)
+                } else {
+                    onError("Dosya kaydedilemedi")
+                }
+            } catch (e: Exception) {
+                onError(e.localizedMessage ?: "Hata oluştu")
+            }
+        }
+    }
+
     fun exportBackup(
         context: Context,
         uri: Uri,
-        pin: String? = null,
+        password: String? = null,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
@@ -466,8 +541,10 @@ class MainViewModel(
             try {
                 val currentDevices = deviceDao.getAllDevices().firstOrNull() ?: emptyList()
                 val currentSchedules = scheduleDao.getAllSchedules().firstOrNull() ?: emptyList()
-                val jsonContent = BackupManager.exportBackupToJson(currentDevices, currentSchedules, pin)
-                val success = BackupManager.writeStringToUri(context, uri, jsonContent)
+                val success = withContext(Dispatchers.IO) {
+                    val jsonContent = BackupManager.exportBackupToJson(currentDevices, currentSchedules, password)
+                    BackupManager.writeStringToUri(context, uri, jsonContent)
+                }
                 if (success) {
                     onSuccess()
                 } else {
@@ -491,13 +568,19 @@ class MainViewModel(
                 val oldToNewIdMap = mutableMapOf<Long, Long>()
 
                 for (dev in backupData.devices) {
-                    val newDev = dev.copy(id = 0L)
+                    val newDev = dev.copy(id = 0L, relayDeviceId = 0L)
                     val newId = deviceDao.insertDevice(newDev)
                     oldToNewIdMap[dev.id] = newId
                     importedCount++
                     if (newDev.groupName.isNotBlank()) {
                         addGroup(newDev.groupName)
                     }
+                }
+
+                // Ids change on import, and a relay can come after the devices that use it.
+                for (dev in backupData.devices) {
+                    val relayId = oldToNewIdMap[dev.relayDeviceId] ?: continue
+                    oldToNewIdMap[dev.id]?.let { deviceDao.setRelay(it, relayId) }
                 }
 
                 for (sch in backupData.schedules) {

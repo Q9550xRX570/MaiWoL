@@ -1,6 +1,6 @@
 MaiWoL wakes a computer from your phone. The magic packet goes from the phone to your network. There is no account, no ad, and no tracker in between.
 
-What's new in 2.2.5: The card says on, off, or unreachable. The packet count you choose is sent on the local network, and the same count is sent to the WAN or DDNS address when one is saved. The version line reads 16 October Edition.
+What's new in 2.3.0: Add a computer or an LG TV, wake through a Raspberry Pi, NAS or router at home, get help when a computer does not wake, add SSH buttons such as sleep and restart, get a notification when the computer is on, paste an SSH key. Status over TCP or UDP says why. Saved passwords and keys are encrypted, and a different SSH server is refused. Encrypted backups use a password. Dragging cards, the tile, schedules and import with the app lock work better.
 
 What it does:
 • Wake one computer, or every computer in a group
@@ -8,7 +8,8 @@ What it does:
 • Optional SecureOn password
 • Show on, off, or unreachable
 • Shut down over SSH or an HTTP webhook, only if you turn that on
-• Sign in to SSH with a password or a key file, and test it first
+• Sign in to SSH with a password or a private key (pasted or from a file), and test it first
+• Turn an LG webOS TV on and off after pairing once
 • Home screen widgets, a Quick Settings tile, and launcher shortcuts
 • One-shot or weekly alarms that come back after a reboot
 • Tasker, MacroDroid, and adb intents

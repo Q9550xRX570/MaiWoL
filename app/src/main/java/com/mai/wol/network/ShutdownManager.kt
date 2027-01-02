@@ -6,8 +6,10 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.Session
 import com.mai.wol.data.DeviceEntity
+import com.mai.wol.data.SecretCipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.Inet4Address
@@ -18,15 +20,28 @@ import java.net.Socket
 import java.net.URL
 import java.util.Properties
 
+enum class SshKeyProblem {
+    NONE,
+    EMPTY,
+    PUBLIC_KEY,
+    INVALID
+}
+
 data class SshKeyInfo(
     val valid: Boolean,
     val typeLabel: String,
-    val encrypted: Boolean
+    val encrypted: Boolean,
+    val problem: SshKeyProblem = if (valid) SshKeyProblem.NONE else SshKeyProblem.INVALID
 )
+
+/** Telefonun anahtar deposu kayıtlı değeri artık açamıyor. Şifreli hali karşı tarafa asla gönderilmez. */
+internal class SecretUnreadableException :
+    Exception("Bu telefon kayıtlı parolayı veya anahtarı artık okuyamıyor. Cihazı düzenleyip yeniden girin.")
 
 object ShutdownManager {
 
     private const val COMMAND_WAIT_MS = 5000L
+    private const val RELAY_WAIT_MS = 10_000L
     private const val MAX_ERROR_TEXT = 200
 
     /**
@@ -41,8 +56,18 @@ object ShutdownManager {
             "SSH" -> executeSshShutdown(device, onHostKeyLearned)
             "HTTP_GET" -> executeHttpShutdown(device, "GET")
             "HTTP_POST" -> executeHttpShutdown(device, "POST")
+            LgTvManager.SHUTDOWN_TYPE -> LgTvManager.powerOff(device)
             else -> Result.failure(Exception("Kapatma yöntemi yapılandırılmamış."))
         }
+    }
+
+    /** Runs one of the device's extra commands. */
+    suspend fun executeCommand(
+        device: DeviceEntity,
+        command: String,
+        onHostKeyLearned: (String) -> Unit = {}
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runSsh(device, command, onHostKeyLearned)
     }
 
     suspend fun testSshConnection(
@@ -50,6 +75,29 @@ object ShutdownManager {
         onHostKeyLearned: (String) -> Unit = {}
     ): Result<String> = withContext(Dispatchers.IO) {
         runSsh(device, command = null, onHostKeyLearned)
+    }
+
+    /** Signs in to [relay] and sends the magic packet for [target] from there. */
+    internal suspend fun wakeFrom(
+        relay: DeviceEntity,
+        target: DeviceEntity,
+        packetCount: Int,
+        onHostKeyLearned: (String) -> Unit
+    ): Result<String> = withContext(Dispatchers.IO) {
+        if (!relay.shutdownType.equals("SSH", ignoreCase = true)) {
+            return@withContext Result.failure(Exception("Bu cihazda SSH ayarlı değil."))
+        }
+        try {
+            if (target.relayCommand.isBlank()) {
+                val script = RelayScript.build(target, packetCount)
+                runSsh(relay, "sh", onHostKeyLearned, stdin = script, isRelay = true)
+            } else {
+                val command = RelayScript.customCommand(target.relayCommand, target.macAddress)
+                runSsh(relay, command, onHostKeyLearned, isRelay = true)
+            }
+        } catch (e: IllegalArgumentException) {
+            Result.failure(e)
+        }
     }
 
     /** OpenSSH style fingerprint (SHA256:...) of a saved server key, or blank if it is unreadable. */
@@ -60,9 +108,13 @@ object ShutdownManager {
     }
 
     fun inspectPrivateKey(keyText: String): SshKeyInfo {
-        if (keyText.isBlank()) return SshKeyInfo(false, "", false)
+        val extracted = SshKeyText.extract(keyText)
+        if (extracted.isBlank()) return SshKeyInfo(false, "", false, SshKeyProblem.EMPTY)
+        if (SshKeyText.looksLikePublicKey(extracted)) {
+            return SshKeyInfo(false, "", false, SshKeyProblem.PUBLIC_KEY)
+        }
         return try {
-            val keyPair = KeyPair.load(JSch(), keyText.toByteArray(Charsets.UTF_8), null)
+            val keyPair = KeyPair.load(JSch(), extracted.toByteArray(Charsets.UTF_8), null)
             val label = when (keyPair.keyType) {
                 KeyPair.RSA -> "RSA"
                 KeyPair.DSA -> "DSA"
@@ -73,9 +125,9 @@ object ShutdownManager {
             }
             val encrypted = keyPair.isEncrypted
             keyPair.dispose()
-            SshKeyInfo(true, label, encrypted)
+            SshKeyInfo(true, label, encrypted, SshKeyProblem.NONE)
         } catch (_: Exception) {
-            SshKeyInfo(false, "", false)
+            SshKeyInfo(false, "", false, SshKeyProblem.INVALID)
         }
     }
 
@@ -87,7 +139,9 @@ object ShutdownManager {
     private fun runSsh(
         device: DeviceEntity,
         command: String?,
-        onHostKeyLearned: (String) -> Unit
+        onHostKeyLearned: (String) -> Unit,
+        stdin: String? = null,
+        isRelay: Boolean = false
     ): Result<String> {
         val username = device.shutdownUsername.trim()
         val port = if (device.shutdownPort > 0) device.shutdownPort else 22
@@ -96,12 +150,19 @@ object ShutdownManager {
         if (username.isBlank()) {
             return Result.failure(Exception("SSH Kullanıcı adı boş bırakılamaz."))
         }
-        if (useKey) {
-            if (device.sshPrivateKey.isBlank()) {
-                return Result.failure(Exception("SSH anahtar dosyası yüklenmedi."))
+        val usedSecrets = if (useKey) listOf(device.sshPrivateKey, device.sshKeyPassphrase) else listOf(device.shutdownPassword)
+        if (usedSecrets.any(SecretCipher::isEncrypted)) return Result.failure(SecretUnreadableException())
+
+        val keyBytes = if (useKey) {
+            val material = SshKeyText.extract(device.sshPrivateKey)
+            if (material.isBlank()) {
+                return Result.failure(Exception("SSH anahtarı girilmedi."))
+            }
+            if (SshKeyText.looksLikePublicKey(material)) {
+                return Result.failure(Exception("Bu bir açık anahtar. -----BEGIN ile başlayan özel anahtarı girin."))
             }
             val keyPair = try {
-                KeyPair.load(JSch(), device.sshPrivateKey.toByteArray(Charsets.UTF_8), null)
+                KeyPair.load(JSch(), material.toByteArray(Charsets.UTF_8), null)
             } catch (_: Exception) {
                 return Result.failure(Exception("SSH anahtarı okunamadı."))
             }
@@ -110,12 +171,18 @@ object ShutdownManager {
             if (!unlocked) {
                 return Result.failure(Exception("SSH anahtar parolası hatalı veya eksik."))
             }
+            material.toByteArray(Charsets.UTF_8)
+        } else {
+            null
         }
 
         val candidateHosts = listOfNotNull(
             device.localIp.trim().takeIf { it.isNotBlank() },
             device.ipAddress.trim().takeIf { it.isNotBlank() && it != device.localIp.trim() }
-        ).distinct()
+        ).distinct().let { hosts ->
+            // A relay is used away from home, where the local address only costs time.
+            if (isRelay) hosts.reversed() else hosts
+        }
 
         if (candidateHosts.isEmpty()) {
             return Result.failure(Exception("Hedef IP veya Host adresi girilmedi."))
@@ -133,7 +200,7 @@ object ShutdownManager {
                     continue
                 }
 
-                session = openSession(device, username, host, port, useKey, hostKeys)
+                session = openSession(device, username, host, port, keyBytes, hostKeys)
                 session.connect(6000)
 
                 // Only a server that accepted the sign-in is remembered.
@@ -148,15 +215,17 @@ object ShutdownManager {
                 val errorOutput = BoundedOutputStream(MAX_ERROR_TEXT)
                 channel.setCommand(command)
                 channel.setErrStream(errorOutput)
+                stdin?.let { channel.setInputStream(ByteArrayInputStream(it.toByteArray(Charsets.UTF_8))) }
                 channel.connect(5000)
 
-                val deadline = System.currentTimeMillis() + COMMAND_WAIT_MS
+                val deadline = System.currentTimeMillis() + if (isRelay) RELAY_WAIT_MS else COMMAND_WAIT_MS
                 while (!channel.isClosed && System.currentTimeMillis() < deadline) {
                     Thread.sleep(100)
                 }
 
                 // -1: no exit code. The machine went down or is still busy, so the command was accepted.
-                val exitStatus = if (channel.isClosed) channel.exitStatus else -1
+                val finished = channel.isClosed
+                val exitStatus = if (finished) channel.exitStatus else -1
 
                 channel.disconnect()
                 session.disconnect()
@@ -165,6 +234,10 @@ object ShutdownManager {
                     val reason = errorOutput.toString("UTF-8").trim()
                     val detail = if (reason.isEmpty()) "" else ": $reason"
                     return Result.failure(Exception("Komut başarısız oldu (çıkış kodu $exitStatus)$detail"))
+                }
+                // A relay stays on, so silence means the packet was not sent.
+                if (isRelay && !finished) {
+                    return Result.failure(Exception("Komut zamanında bitmedi."))
                 }
                 return Result.success("Komut iletildi ($host): $command")
             } catch (e: Exception) {
@@ -175,7 +248,7 @@ object ShutdownManager {
                 }
                 lastErrorMsg = when {
                     err.contains("Auth fail", ignoreCase = true) || err.contains("Auth cancel", ignoreCase = true) ->
-                        if (useKey) "SSH anahtarı reddedildi!" else "Kullanıcı adı veya Şifre hatalı!"
+                        if (keyBytes != null) "SSH anahtarı reddedildi!" else "Kullanıcı adı veya Şifre hatalı!"
                     err.contains("invalid privatekey", ignoreCase = true) ->
                         "SSH anahtarı okunamadı veya parola hatalı."
                     else -> "SSH Hatası ($host): $err"
@@ -192,24 +265,24 @@ object ShutdownManager {
         username: String,
         host: String,
         port: Int,
-        useKey: Boolean,
+        keyBytes: ByteArray?,
         hostKeys: PinnedHostKeyRepository
     ): Session {
         val jsch = JSch()
         jsch.hostKeyRepository = hostKeys
-        if (useKey) {
+        if (keyBytes != null) {
             val passphrase = device.sshKeyPassphrase.takeIf { it.isNotEmpty() }?.toByteArray(Charsets.UTF_8)
-            jsch.addIdentity("maiwol", device.sshPrivateKey.toByteArray(Charsets.UTF_8), null, passphrase)
+            jsch.addIdentity("maiwol", keyBytes, null, passphrase)
         }
 
         val session = jsch.getSession(username, host, port)
-        if (!useKey) {
+        if (keyBytes == null) {
             session.setPassword(device.shutdownPassword)
         }
 
         val config = Properties()
         config["StrictHostKeyChecking"] = "yes"
-        config["PreferredAuthentications"] = if (useKey) "publickey" else "password,keyboard-interactive"
+        config["PreferredAuthentications"] = if (keyBytes != null) "publickey" else "password,keyboard-interactive"
         session.setConfig(config)
         session.timeout = 6000
         return session
@@ -230,6 +303,10 @@ object ShutdownManager {
         val urlStr = device.shutdownHttpUrl.trim()
         if (urlStr.isBlank()) {
             return Result.failure(Exception("HTTP Webhook URL adresi belirtilmedi."))
+        }
+
+        if (device.shutdownUsername.isNotBlank() && SecretCipher.isEncrypted(device.shutdownPassword)) {
+            return Result.failure(SecretUnreadableException())
         }
 
         var connection: HttpURLConnection? = null

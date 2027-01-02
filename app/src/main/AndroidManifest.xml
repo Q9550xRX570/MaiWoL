@@ -14,8 +14,21 @@
     <!-- Zamanlama ve Otomasyon İzinleri -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+
+    <!-- So file pickers stay visible on Android 11+ when DocumentsUI or a file manager is installed. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.CREATE_DOCUMENT"/>
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -113,6 +126,12 @@
             </intent-filter>
         </service>
 
+        <!-- Uyandırılan Bilgisayarın Açılmasını Bekleyen Kısa Servis -->
+        <service
+            android:name=".automation.WakeWatchService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
         <!-- Shizuku Sağlayıcısı -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
@@ -127,12 +146,15 @@
             android:name=".automation.WolAlarmReceiver"
             android:exported="false"/>
 
-        <!-- Telefon Açıldığında Alarmları Yeniden Kuran Alıcı -->
+        <!-- Açılış, güncelleme, saat dilimi veya alarm izni değişince alarmları yeniden kuran alıcı -->
         <receiver
             android:name=".automation.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
         </receiver>
 

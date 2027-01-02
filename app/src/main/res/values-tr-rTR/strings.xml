@@ -97,7 +97,7 @@
     <string name="wake_up">Uyandır</string>
     <string name="shutdown">Kapat</string>
     <string name="shutdown_confirm_title">Kapatmayı Onayla</string>
-    <string name="shutdown_confirm_desc">\"%1$s\" bilgisayarına uzaktan kapatma komutu gönderilsin mi?</string>
+    <string name="shutdown_confirm_desc">\"%1$s\" cihazına uzaktan kapatma komutu gönderilsin mi?</string>
     <string name="shutdown_method">Uzaktan Kapatma Yöntemi</string>
     <string name="shutdown_method_none">Kapalı (Kapatma Yapılandırılmadı)</string>
     <string name="shutdown_method_ssh">SSH (Linux / Windows OpenSSH)</string>
@@ -154,6 +154,7 @@
     <string name="dns_query_description">Domain ve IP çözümleme aracı</string>
     <string name="ping_tool_description">Ağ gecikmesi ve paket kaybı testi</string>
     <string name="status_online">Açık</string>
+    <string name="status_reachable">Ulaşıldı</string>
     <string name="status_standby">Kapalı</string>
     <string name="status_unreachable">Ulaşılamadı</string>
     <string name="status_checking">Kontrol ediliyor...</string>
@@ -179,7 +180,9 @@
     <string name="guide_adb_command">ADB Test Komutu</string>
     <string name="copied">Panoya kopyalandı</string>
     <string name="scheduled_notification_title">Zamanlanmış Uyandırma</string>
-    <string name="scheduled_notification_text">%1$s cihazı belirlenen saatte başarıyla uyandırıldı.</string>
+    <string name="scheduled_notification_text">%1$s cihazına uyandırma paketi gönderildi.</string>
+    <string name="wake_notification_failed">%1$s cihazına uyandırma paketi gönderilemedi: %2$s</string>
+    <string name="wake_timed_out">gönderim bitmeden süre doldu</string>
     <string name="internal_automation">Dahili Otomasyon</string>
     <string name="internal_automation_desc">Zamanlanmış otomatik uyandırma görevleri</string>
     <string name="schedule_type">Zamanlama Türü</string>
@@ -203,6 +206,8 @@
     <string name="export_backup">Yedeği Dışa Aktar</string>
     <string name="import_backup">Yedeği İçe Aktar</string>
     <string name="backup_success">Yedek başarıyla kaydedildi</string>
+    <string name="backup_picker_missing">Bu telefonda dosya seçici yok. .maiwol dosyasını bir dosya yöneticisinden MaiWoL ile açın.</string>
+    <string name="backup_saved_to_downloads">Yedek İndirilenler klasörüne kaydedildi: %1$s</string>
     <string name="import_success">%1$d cihaz başarıyla içe aktarıldı</string>
     <string name="import_confirm_title">Yedeği İçe Aktar</string>
     <string name="import_confirm_desc">Bu dosyada %1$d adet cihaz ve %2$d adet zamanlayıcı bulundu. Listenize eklensin mi?</string>
@@ -213,12 +218,17 @@
     <string name="tile_target_device">Hızlı Ayar Hedef Cihazı</string>
     <string name="tile_manual_add_guide">Not: Bildirim çekmecesini aşağı kaydırıp Düzenle (✏️) simgesine dokunarak da MaiWoL butonunu aktif paneller arasına sürükleyebilirsiniz.</string>
     <string name="tile_request_sent">İstek gönderildi. Görünmüyorsa paneldeki Düzenle (✏️) ikonunu kullanın.</string>
-    <string name="encrypt_backup_option">Yedeği PIN ile Şifrele</string>
     <string name="plain_backup">Düz (Şifresiz)</string>
     <string name="encrypted_backup">Şifreli (AES-256)</string>
-    <string name="enter_backup_pin">Yedek PIN Kodunu Girin</string>
-    <string name="enter_backup_pin_desc">Bu dosya şifrelenmiştir. Yüklemek için dosyanın PIN kodunu girin:</string>
-    <string name="decrypt_failed">Hatalı PIN veya bozuk dosya!</string>
+    <string name="enter_backup_password">Yedek Parolasını Girin</string>
+    <string name="enter_backup_password_desc">Bu dosya şifreli. Parolasını girin. Eski yedeklerde PIN kodunu girin.</string>
+    <string name="decrypt_failed">Hatalı parola veya bozuk dosya!</string>
+    <string name="backup_password">Yedek Parolası</string>
+    <string name="backup_password_confirm">Parolayı Tekrarlayın</string>
+    <string name="backup_password_hint">En az %1$d karakter. Parola olmadan yedek açılamaz, unutmayın.</string>
+    <string name="backup_password_short">En az %1$d karakter kullanın</string>
+    <string name="backup_password_mismatch">Parolalar uyuşmuyor</string>
+    <string name="plain_backup_warning">SSH şifreleri ve anahtarları düz metin olarak kaydedilir. Dosyayı ele geçiren herkes okuyabilir.</string>
     <string name="group">Grup</string>
     <string name="group_all">Tümü</string>
     <string name="group_name">Grup Adı</string>
@@ -242,7 +252,9 @@
     <string name="arm64_recommended">ARM64 v8A önerilir</string>
 
     <string name="connection_check">Bağlantı Kontrolü</string>
-    <string name="connection_check_desc">TCP portu yazarsan kontrol o porttan yapılır. Boş bırakırsan bilgisayardan normal bir cevap aranır. Kart açık, kapalı ya da ulaşılamadı der. Uzaktan kapatma kapalı olsa da çalışır.</string>
+    <string name="connection_check_desc">Açık: Windows, Linux veya başka bir sistem çalışıyor. Kapalı: sistem çalışmıyor, yalnızca ping cevap veriyor. Ulaşılamadı: hiçbir şey cevap vermiyor.</string>
+    <string name="connection_check_desc_udp">Ulaşıldı: bu adresten bir cevap geldi. Ulaşılamadı: hiç cevap gelmedi. Sistemin çalışıp çalışmadığını göstermez.</string>
+    <string name="udp_port_optional">UDP Portu (isteğe bağlı, varsayılan: WoL portu)</string>
     <string name="tcp_port_optional">TCP Portu (isteğe bağlı)</string>
     <string name="tcp_port_hint">445, 22, 3389…</string>
     <string name="check_now">Şimdi Kontrol Et</string>
@@ -250,14 +262,21 @@
 
     <string name="ssh_auth_method">SSH Girişi</string>
     <string name="ssh_auth_password">Şifre</string>
-    <string name="ssh_auth_key">Anahtar Dosyası</string>
-    <string name="ssh_key_select">Anahtar Dosyası Seç</string>
-    <string name="ssh_key_change">Anahtar Dosyasını Değiştir</string>
+    <string name="ssh_auth_key">Anahtar</string>
+    <string name="ssh_key_select">Dosya seç</string>
+    <string name="ssh_key_change">Dosyayı değiştir</string>
+    <string name="ssh_key_paste">Yapıştır</string>
+    <string name="ssh_key_paste_label">Özel anahtar</string>
     <string name="ssh_key_loaded">%1$s anahtarı yüklendi</string>
     <string name="ssh_key_loaded_encrypted">%1$s anahtarı yüklendi (parolalı)</string>
-    <string name="ssh_key_invalid">Bu dosya geçerli bir SSH özel anahtarı değil</string>
+    <string name="ssh_key_invalid">Bu geçerli bir SSH özel anahtarı değil</string>
+    <string name="ssh_key_public_not_private">Bu bir açık anahtar. -----BEGIN ile başlayan özel anahtarı yapıştırın.</string>
+    <string name="ssh_key_required">SSH özel anahtarını girin</string>
     <string name="ssh_key_read_error">Dosya okunamadı</string>
-    <string name="ssh_key_formats">Dosya uzantısı ne olursa olsun OpenSSH, PEM ve PuTTY (.ppk) anahtarları kabul edilir.</string>
+    <string name="ssh_key_too_large">Bu metin bir SSH özel anahtarı için çok uzun</string>
+    <string name="ssh_key_clipboard_empty">Pano boş</string>
+    <string name="ssh_key_picker_missing">Bu telefonda dosya seçici yok (DocumentsUI yüklü değil). Anahtar metnini aşağıya yapıştırın.</string>
+    <string name="ssh_key_formats">-----BEGIN ile başlayan metni yapıştırın veya dosya seçin. OpenSSH, PEM ve PuTTY (.ppk) kabul edilir.</string>
     <string name="ssh_key_passphrase">Anahtar Parolası (varsa)</string>
     <string name="ssh_test">SSH Girişini Test Et</string>
     <string name="ssh_test_ok">SSH girişi çalışıyor (%1$s)</string>
@@ -266,4 +285,158 @@
     <string name="ssh_host_key_forget">Kayıtlı kimliği unut</string>
     <string name="ssh_continue_hint">Bu bilgisayarı uzaktan da kapatmak ister misiniz? Aşağıdan SSH seçin.</string>
     <string name="ssh_continue">SSH ile Devam Et</string>
+    <string name="schedule_time_in_past">Bu zaman geçmişte kaldı. Daha ileri bir zaman seç.</string>
+    <string name="exact_alarm_notice">Kesin alarm izni verilmezse Android zamanlamaları birkaç dakika geç çalıştırabilir.</string>
+    <string name="exact_alarm_allow">Kesin alarma izin ver</string>
+
+    <string name="shutdown_method_lg_tv">LG TV (webOS)</string>
+    <string name="lg_tv_help">TV açıkken bir kez eşleştirin. Buradan açabilmek için TV ayarlarında mobil cihazla Wi-Fi üzerinden açmaya da izin verin. Menüde \"TV On With Mobile\" ya da \"Mobile TV On\" diye geçebilir.</string>
+    <string name="lg_tv_pair">TV ile Eşleştir</string>
+    <string name="lg_tv_pair_again">Yeniden Eşleştir</string>
+    <string name="lg_tv_accept_on_screen">TV ekranındaki isteği kumandayla onaylayın…</string>
+    <string name="lg_tv_paired">TV ile eşleşti</string>
+    <string name="lg_tv_needs_ip">Önce TV\'nin yerel IP adresini girin.</string>
+    <string name="lg_tv_choose_mac">TV hangisiyle bağlı? Yukarıdaki MAC adresi buna göre değişir.</string>
+    <string name="lg_tv_mac_wifi">Wi-Fi: %1$s</string>
+    <string name="lg_tv_mac_wired">Kablo: %1$s</string>
+
+    <string name="device_type_title">Ne ekliyorsun?</string>
+    <string name="device_type_computer">Bilgisayar</string>
+    <string name="device_type_computer_desc">Ya da Wake-on-LAN ile açılan başka bir cihaz</string>
+    <string name="device_type_tv">Televizyon</string>
+    <string name="device_type_tv_desc">LG webOS. Bir kez eşleştir, sonra aç ve kapat.</string>
+    <string name="add_tv">TV Ekle</string>
+    <string name="tv_default_name">TV</string>
+    <string name="lg_tv_ip">TV\'nin IP adresi</string>
+    <string name="lg_tv_mac_filled">Eşleştirince kendiliğinden dolar</string>
+    <string name="lg_tv_find">TV Ara</string>
+    <string name="lg_tv_scan_title">Ağdaki LG TV\'ler</string>
+    <string name="lg_tv_none_found">LG TV bulunamadı. TV\'yi aç ve telefonu aynı Wi-Fi\'ye bağla.</string>
+    <string name="show_all_settings">Tüm ayarları göster</string>
+
+
+    <!-- Wake help screen -->
+    <string name="wake_help_title">Neden uyanmıyor?</string>
+    <string name="wake_help_phone_checks">Telefonun gördükleri</string>
+    <string name="wake_help_computer">Ne oluyor, hangi sistemde?</string>
+    <string name="wake_help_steps_hint">En olası sebep en üstte. Yaptıklarını işaretle, sonra aşağıdaki denemeyi başlat.</string>
+    <string name="check_level_ok">Sorun yok</string>
+    <string name="check_level_warning">Kontrol et</string>
+    <string name="check_level_problem">Sorun</string>
+    <string name="symptom_never">Hiç uyanmıyor</string>
+    <string name="symptom_not_from_off">Uykudan uyanıyor, kapalıyken uyanmıyor</string>
+    <string name="symptom_not_away">Evde çalışıyor, dışarıdan çalışmıyor</string>
+    <string name="symptom_sometimes">Bazen çalışıyor</string>
+    <string name="check_mac_ok">MAC adresi geçerli. Kablolu ağ kartına ait olduğundan emin ol.</string>
+    <string name="check_mac_invalid">MAC adresi geçerli değil. 12 haneli olmalı, örneğin AA:BB:CC:DD:EE:FF.</string>
+    <string name="check_mac_random">Bu MAC adresi rastgele veya sanal görünüyor. Kablolu kartın gerçek adresini kullan.</string>
+    <string name="check_secure_on_invalid">SecureOn parolası 12 haneli hex değil, bu yüzden gönderilmiyor.</string>
+    <string name="check_secure_on_set">SecureOn parolası kayıtlı. Ağ kartında ayarlamadıysan bu alanı boşalt.</string>
+    <string name="check_no_network">Telefon bir ağa bağlı değil.</string>
+    <string name="check_vpn_active">VPN açık. Paketin ev ağına ulaşmasını engelleyebilir. Kapatıp yeniden dene.</string>
+    <string name="check_same_network">Telefon ve bilgisayar aynı ağda.</string>
+    <string name="check_local_ip_missing">Yerel IP kayıtlı değil, telefonun aynı ağda olup olmadığı anlaşılamıyor. Cihaza ekle.</string>
+    <string name="check_away_without_wan">Telefon başka bir ağda ve WAN ya da DDNS adresi kayıtlı değil. Paket evine ulaşamaz.</string>
+    <string name="check_wan_private">WAN adresi bir ev ağı adresi. Dışarıdan erişmek için yönlendiricinin internet adresi gerekir.</string>
+    <string name="check_wan_carrier_nat">WAN adresi sağlayıcının ortak adresi ya da Tailscale gibi bir VPN adresi. Uyandırma paketi bu yoldan içeri giremez.</string>
+    <string name="check_wan_not_found">WAN ya da DDNS adı bulunamadı. Yazımını ve servisin güncel olduğunu kontrol et.</string>
+    <string name="check_wan_needs_router">Paket internet üzerinden gidiyor. Yönlendiricinin onu bilgisayara iletmesi gerekir.</string>
+    <string name="step_cable">Ağ kablosu kullan</string>
+    <string name="step_cable_desc">Çoğu bilgisayar Wi-Fi üzerinden uyanamaz. Kablo tak ve kablolu kartın MAC adresini kaydet.</string>
+    <string name="step_bios_wake">BIOS\'ta Wake on LAN\'ı aç</string>
+    <string name="step_bios_wake_desc">Açılışta BIOS/UEFI menüsüne gir. Wake on LAN, Power On by PCI-E veya Resume by LAN ayarını bulup etkinleştir.</string>
+    <string name="step_bios_deep_sleep">BIOS\'ta derin güç tasarrufunu kapat</string>
+    <string name="step_bios_deep_sleep_desc">ErP, EuP veya Deep Sleep ayarını kapat. Bilgisayar kapalıyken ağ kartının elektriğini keserler. Ağ ışığı yanık kalmalı.</string>
+    <string name="step_windows_adapter">Ağ kartının Windows\'u uyandırmasına izin ver</string>
+    <string name="step_windows_adapter_desc">Aygıt Yöneticisi &gt; Ağ bağdaştırıcıları &gt; kartın &gt; Özellikler. Güç Yönetimi sekmesinde “Bu aygıtın bilgisayarı uyandırmasına izin ver” seçeneğini işaretle. Gelişmiş sekmesinde “Wake on Magic Packet” ayarını etkinleştir.</string>
+    <string name="step_windows_fast_startup">Hızlı Başlatma\'yı kapat</string>
+    <string name="step_windows_fast_startup_desc">Denetim Masası &gt; Güç Seçenekleri &gt; Güç düğmelerinin yapacaklarını seçin &gt; Şu anda kullanılamayan ayarları değiştir. “Hızlı başlatmayı aç” işaretini kaldır, kaydet ve bir kez kapat.</string>
+    <string name="step_linux_enable">Linux\'ta Wake on LAN\'ı aç</string>
+    <string name="step_linux_enable_desc">“sudo ethtool eth0” çalıştır. “Wake-on” satırında g yazmalı. Yazmıyorsa “sudo ethtool -s eth0 wol g” çalıştır. eth0 yerine kendi kartını yaz, “ip link” kartları listeler.</string>
+    <string name="step_linux_keep">Linux ayarını kalıcı yap</string>
+    <string name="step_linux_keep_desc">Ayar çoğu zaman yeniden başlatınca silinir. NetworkManager varsa şunu çalıştır: sudo nmcli connection modify “AD” 802-3-ethernet.wake-on-lan magic. Adı “nmcli connection” gösterir.</string>
+    <string name="step_mac_wake">“Ağ erişimi için uyandır” ayarını aç</string>
+    <string name="step_mac_wake_desc">Sistem Ayarları &gt; Enerji. MacBook\'ta Pil &gt; Seçenekler; şarj aleti takılı olmalı.</string>
+    <string name="step_mac_only_sleep">Mac\'i kapatma, uykuya al</string>
+    <string name="step_mac_only_sleep_desc">Mac ağ üzerinden yalnızca uykudan uyanır. Tamamen kapandıysa uyandırma paketi işe yaramaz.</string>
+    <string name="step_same_network">Misafir ağına değil, ana ağa bağlan</string>
+    <string name="step_same_network_desc">Misafir ağları ve yönlendiricideki “AP isolation” ya da “client isolation” ayarı, Wi-Fi ile kablo arasında paketi engeller.</string>
+    <string name="step_router_forward">Yönlendiricide port yönlendir</string>
+    <string name="step_router_forward_desc">Cihazda kayıtlı UDP portunu (genelde 9) bilgisayarın yerel IP adresine yönlendir.</string>
+    <string name="step_router_fixed_address">Bilgisayara sabit adres ver</string>
+    <string name="step_router_fixed_address_desc">Yönlendiricide IP adresini ona ayır. Kapandıktan birkaç dakika sonra uyanmıyorsa yönlendirici bilgisayarı unutmuştur: statik ARP (IP–MAC eşleme) kaydı da ekle.</string>
+    <string name="step_public_address">İnternet adresinin sana ait olduğunu doğrula</string>
+    <string name="step_public_address_desc">Yönlendiricide görünen WAN adresini “IP adresim ne” sitesindekiyle karşılaştır. Farklıysa sağlayıcın tek adresi müşteriler arasında paylaştırıyordur ve dışarıdan bir şey giremez. Gerçek IP iste.</string>
+    <string name="wake_test_title">Şimdi dene</string>
+    <string name="wake_test_desc">Önce bilgisayarı uykuya al ve dene. Çalışırsa kapat, bir dakika bekle ve yeniden dene. Bu ekranı açık tut.</string>
+    <string name="wake_test_start">Uyandır ve bekle</string>
+    <string name="wake_test_running">Cevap bekleniyor… %1$d / %2$d sn</string>
+    <string name="wake_test_already_on">Bilgisayar zaten açık. Kapat ya da uykuya al, sonra yeniden dene.</string>
+    <string name="wake_test_woke">Çalışıyor. Bilgisayar %1$d saniye sonra cevap verdi.</string>
+    <string name="wake_test_no_answer">Cevap yok. Bilgisayar açıldıysa uyandırma çalışıyor, yalnızca durum kontrolü göremiyor: cihazı düzenleyip onda açık olan bir TCP portu yaz. Açılmadıysa yukarıdaki sıradaki adıma geç.</string>
+
+    <!-- Relay -->
+    <string name="relay_title">Aracı Cihazla Uyandırma</string>
+    <string name="relay_desc_empty">Dışarıdayken paketi evde hep açık duran bir Raspberry Pi, NAS veya yönlendirici gönderebilir. Önce onu SSH ayarıyla cihaz olarak ekle, sonra buradan seç.</string>
+    <string name="relay_desc">Telefon aynı ağda değilse uygulama bu cihaza SSH ile bağlanır ve paketi oradan gönderir. Yönlendiricide uyandırma portu açmak gerekmez.</string>
+    <string name="relay_none">Yok</string>
+    <string name="relay_command">Özel Komut (isteğe bağlı)</string>
+    <string name="relay_command_hint">Linux ve macOS için boş bırak. Diğer sistemlerde komutu yaz; {mac} yerine MAC adresi konur.</string>
+    <string name="relay_test">Bu Cihazdan Gönder</string>
+    <string name="relay_test_ok">Paket bu cihazdan gönderildi.</string>
+    <string name="check_relay_used">Paket, seçtiğin aracı cihaz üzerinden evden gönderiliyor.</string>
+    <string name="step_use_relay">Ya da paketi evin içinden gönder</string>
+    <string name="step_use_relay_desc">Evde hep açık bir Raspberry Pi, NAS veya yönlendirici varsa, bu bilgisayarı düzenlerken “Aracı Cihazla Uyandırma” altında onu seç. Telefon ona Tailscale gibi bir VPN ile ulaşıyorsa gerçek IP olmadan da çalışır.</string>
+
+    <!-- Extra commands and wake notification -->
+    <string name="extra_commands">Ek Komutlar</string>
+    <string name="extra_commands_desc">Her biri kartta bir düğme olur ve aynı SSH girişiyle çalışır.</string>
+    <string name="command_name">Düğme Adı</string>
+    <string name="command_text">Komut</string>
+    <string name="command_sleep">Uyku</string>
+    <string name="command_restart">Yeniden Başlat</string>
+    <string name="command_own">Özel komut</string>
+    <string name="command_confirm">%1$s üzerinde çalıştırılsın mı?\n\n%2$s</string>
+    <string name="command_run">Çalıştır</string>
+    <string name="command_sent">“%1$s” komutu %2$s cihazına gönderildi</string>
+    <string name="command_failed">“%1$s” başarısız: %2$s</string>
+    <string name="wake_watch_title">Açılınca Haber Ver</string>
+    <string name="wake_watch_desc">Uyandırdıktan sonra bilgisayarın cevap vermesini bekler ve bildirim gönderir. Widget, Hızlı Ayarlar ve alarmlarda da çalışır.</string>
+    <string name="wake_watch_waiting">Bilgisayar bekleniyor</string>
+    <string name="wake_watch_on">Açıldı. %1$d saniye sonra cevap verdi.</string>
+    <string name="wake_watch_already_on">Zaten açıktı.</string>
+    <string name="wake_watch_no_answer">İki buçuk dakikada cevap gelmedi. Kartın menüsünden “Neden uyanmıyor?” ekranını aç.</string>
+    <string name="notification_permission_needed">Önce telefon ayarlarından MaiWoL bildirimlerine izin ver.</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_sending">Gönderiliyor…</string>
+    <string name="tile_sent">Gönderildi</string>
+    <string name="tile_failed">Gönderilemedi</string>
+
+    <!-- Status protocol and pasted keys -->
+    <string name="protocol_auto">Otomatik</string>
+    <string name="protocol_reason_ssh">Şu an TCP, çünkü SSH ayarlı.</string>
+    <string name="protocol_reason_port">Şu an TCP, çünkü port yazılı.</string>
+    <string name="protocol_reason_webhook">Şu an TCP, çünkü webhook bu bilgisayarda çalışıyor.</string>
+    <string name="protocol_reason_local">Şu an TCP, çünkü sistemin çalışıp çalışmadığını gösterebilir.</string>
+    <string name="protocol_reason_internet">Şu an UDP, çünkü yalnızca internet adresi var ve bilinen bir port yok.</string>
+
+    <!-- Why a status was chosen -->
+    <string name="reason_ssh_identity">%1$s: SSH, bu bilgisayarın kayıtlı kimliğiyle cevap verdi.</string>
+    <string name="reason_ssh_answer">%1$s: bir SSH sunucusu cevap verdi. Kimliği henüz kayıtlı değil; SSH girişini bir kez test edip kaydet.</string>
+    <string name="reason_port_accepted">%1$s bağlantıyı kabul etti.</string>
+    <string name="reason_port_refused">%1$s bağlantıyı reddetti. Bunu yalnızca çalışan bir sistem yapar.</string>
+    <string name="reason_udp_answer">%1$s UDP üzerinden cevap verdi.</string>
+    <string name="reason_ping_only">%1$s yalnızca ping\'e cevap veriyor, sistem cevap vermiyor.</string>
+    <string name="reason_ssh_missing">%1$s: orada bir cihaz var ama SSH cevap vermiyor. Bu adres başka bir cihaza geçmiş olabilir.</string>
+    <string name="reason_other_computer">%1$s farklı bir SSH kimliğiyle cevap veriyor, yani bu bilgisayar değil.</string>
+    <string name="reason_intercepted">%1$s: bilgisayarın yerine bir VPN uygulaması veya operatör cevap veriyor.</string>
+    <string name="reason_own_address">Yerel IP bu telefonun kendi adresi. Düzelt.</string>
+    <string name="reason_only_at_home">Yerel IP\'ye mobil veriyle ulaşılamaz. İnternet adresi ekle veya VPN kullan.</string>
+    <string name="reason_no_address">Kontrol edilecek adres yok. Yerel IP veya internet adresi yaz.</string>
+    <string name="reason_silent">%1$s cevap vermedi.</string>
+    <string name="connection_check_desc_tv">Açık: TV\'nin ekranı açık. Kapalı: TV beklemede. Ulaşılamadı: hiçbir şey cevap vermiyor.</string>
+    <string name="protocol_reason_tv">Şu an TCP, çünkü TV ekranının açık olup olmadığını kendisi söylüyor.</string>
+    <string name="reason_tv_on">%1$s: TV, ekranının açık olduğunu söylüyor.</string>
+    <string name="reason_tv_standby">%1$s: TV cevap veriyor ama ekranı kapalı.</string>
 </resources>
