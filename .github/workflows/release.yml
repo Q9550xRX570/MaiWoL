@@ -1,0 +1,149 @@
+# Builds, signs, and drafts a release when a tag such as v2.3.1 is pushed. See RELEASING.md.
+# Started by hand, it only tries the build and the signing key. Nothing is published then.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  # Runs Gradle and its plugins, so it must never see the signing key.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -nE 's/^ *val appVersionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the app version is $version."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/master; then
+            echo "::error::The tagged commit is not on master."
+            exit 1
+          fi
+      - name: Test and build
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          # A separate run: the build script turns APK splits off when a bundle is asked for.
+          ./gradlew --no-daemon bundleRelease
+      - name: Collect the files
+        run: |
+          version=$(sed -nE 's/^ *val appVersionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          code=$(sed -nE 's/^ *versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
+          mkdir unsigned
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            cp "app/build/outputs/apk/release/MaiWoL-v$version-$abi.apk" unsigned/
+          done
+          cp app/build/outputs/bundle/release/app-release.aab "unsigned/MaiWoL-v$version.aab"
+          cp "fastlane/metadata/android/en-US/changelogs/$code.txt" unsigned/changelog.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Waits for approval in the "release" environment, which holds the key. Runs no code from the build.
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD }}
+          # The certificate of every release so far. Phones refuse an update signed with another key.
+          CERTIFICATE_SHA256: 227217ae207db5755433cd81c20d235b0fcc2a1de1aabced7f0b47e0a391c257
+        run: |
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret RELEASE_$name is missing in the release environment."
+              exit 1
+            fi
+          done
+          keystore="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077; printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$keystore")
+          apksigner=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+
+          mkdir signed bundle
+          for apk in unsigned/*.apk; do
+            out="signed/$(basename "$apk")"
+            "$apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+              --v4-signing-enabled false --out "$out" "$apk"
+            "$apksigner" verify --print-certs "$out" > "$RUNNER_TEMP/certificate.txt"
+            if ! grep -q "certificate SHA-256 digest: $CERTIFICATE_SHA256" "$RUNNER_TEMP/certificate.txt"; then
+              echo "::error::This is not the key of the earlier releases. Nothing was published."
+              exit 1
+            fi
+          done
+          for aab in unsigned/*.aab; do
+            jarsigner -keystore "$keystore" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD \
+              -signedjar "bundle/$(basename "$aab")" "$aab" "$KEY_ALIAS" > /dev/null
+          done
+      - name: Write the release notes
+        run: |
+          {
+            cat unsigned/changelog.txt
+            printf '\n\n## Which file?\n'
+            echo 'Most phones: `arm64-v8a`. Not sure: `universal`. Older 32-bit phones: `armeabi-v7a`. Emulators and Android PCs: `x86_64`.'
+            printf '\n## SHA-256\n```\n'
+            (cd signed && sha256sum -- *.apk)
+            printf '```\n\n## Check where a file comes from\n'
+            echo 'GitHub built these files from the source code of this tag. With the GitHub CLI you can check a download:'
+            printf '```\ngh attestation verify FILE.apk --repo %s\n```\n' "$GITHUB_REPOSITORY"
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: github.ref_type == 'tag'
+        with:
+          subject-path: |
+            signed/*.apk
+            bundle/*.aab
+      - name: Keep the bundle for Google Play
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: google-play-bundle
+          path: bundle/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Draft the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" signed/*.apk --draft --verify-tag \
+            --title "MaiWoL $GITHUB_REF_NAME" --notes-file notes.md

@@ -17,3 +17,7 @@ local.properties
 .idea/
 .kotlin/
 *.iml
+
+# Signing keys
+*.jks
+*.keystore
