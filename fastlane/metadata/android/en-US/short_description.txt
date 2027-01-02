@@ -1,1 +1,1 @@
-Wake a computer from your phone. No account, no ads.
+Wake on LAN for your PC: wake it, check it, shut it down over SSH. No ads.

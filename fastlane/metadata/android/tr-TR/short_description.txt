@@ -1,1 +1,1 @@
-Telefondan bilgisayar uyandır. Hesap yok, reklam yok.
+Wake on LAN: bilgisayarını telefondan aç, kontrol et, SSH ile kapat. Reklamsız.
